@@ -10,12 +10,29 @@ cargo run -- devices                                   # lista dispositivos WASA
 cargo run -- synthetic --secs 5                        # flujo completo sin hardware
 cargo run -- capture --consent --source loopback --secs 15
 cargo run -- capture --consent --source mic --secs 15
-cargo run -- capture --consent --source both --secs 15 --mock-transcribe
+cargo run -- capture --consent --source both --secs 15 --transcribe mock
 cargo run -- capture --consent --source loopback --pid <PID> --secs 15   # solo un proceso (p. ej. Zoom)
+
+# Transcripción real con OpenAI (tiene coste por minuto de voz enviada)
+cargo run -- key set        # pide la API key sin mostrarla y la guarda en el Administrador de credenciales
+cargo run -- key status     # indica si hay clave (nunca la muestra)
+cargo run -- capture --consent --source mic --secs 20 --transcribe openai
+cargo run -- capture --consent --source loopback --secs 30 --transcribe openai --languages es,en
+cargo run -- key delete
 ```
 
-Opciones: `--render-index N` / `--mic-index N` (índices de `devices`), `--secs`, `--mock-transcribe`.
+Opciones: `--render-index N` / `--mic-index N` (índices de `devices`), `--secs`, `--transcribe none|mock|openai`, `--languages es,en`.
 `--consent` es obligatorio: confirma que tienes permiso para capturar ese audio.
+
+Prueba de red sin coste (clave falsa; comprueba conexión y manejo de errores): `cargo test -- --ignored`.
+
+### Cómo funciona la transcripción con OpenAI
+
+- Modelo `gpt-live-transcribe` por WebSocket (`wss://api.openai.com/v1/realtime?intent=transcription`).
+- El audio se mezcla a mono y se remuestrea a 24 kHz PCM16 (remuestreo lineal, suficiente para el spike).
+- Ese modelo no detecta los turnos por sí mismo: el cliente detecta voz por energía (`turns.rs`), envía solo los tramos con voz (más 300 ms previos) y cierra cada turno tras 700 ms de silencio, o cada 15 s si se habla sin pausa.
+- Cada texto final muestra la latencia desde el fin del turno.
+- Con `--source both` se abren dos sesiones (una por fuente): el coste se duplica.
 
 PID de Zoom en PowerShell: `Get-Process Zoom | Select-Object Id, ProcessName`. Usa el proceso padre si hay varios.
 
@@ -37,5 +54,9 @@ PID de Zoom en PowerShell: `Get-Process Zoom | Select-Object Id, ProcessName`. U
 - `capture_wasapi.rs`: hilo de captura loopback (dispositivo o proceso).
 - `capture_cpal.rs`: micrófono; el callback solo convierte y copia a la cola.
 - `transcriber.rs`: puerto `Transcriber` y `MockTranscriber` (detecta tramos de voz por energía).
+- `openai.rs`: adaptador de OpenAI (mensajes, parser de eventos, latencia, hilo WebSocket).
+- `turns.rs`: detección de turnos en el cliente (VAD por energía, pre-roll, commit).
+- `resample.rs`: remuestreo lineal con estado entre bloques.
+- `secrets.rs`: API key en el Administrador de credenciales de Windows (`keyring`).
 - `pipeline.rs`: consumidor por fuente (nivel + transcriptor).
 - `synthetic.rs`: generador de tono en tiempo real para pruebas.

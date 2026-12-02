@@ -1,12 +1,19 @@
 //! Puerto de transcripción y adaptador simulado.
 //!
-//! El proveedor real (D-008) se conectará cuando haya API key y se hayan verificado
-//! en la documentación oficial el modelo, el formato de audio y los eventos.
+//! El adaptador real de OpenAI está en `openai.rs`.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TranscriptEvent {
-    Partial { segment_id: u64, text: String },
-    Final { segment_id: u64, text: String },
+    /// Texto provisional acumulado del segmento (se reemplaza, no se concatena).
+    Partial { segment_id: String, text: String },
+    /// Texto definitivo. `latency_ms`: desde el fin del turno (commit) hasta el texto final.
+    Final {
+        segment_id: String,
+        text: String,
+        latency_ms: Option<u64>,
+    },
+    /// Error del proveedor o de la conexión.
+    Error { message: String },
 }
 
 pub trait Transcriber {
@@ -14,6 +21,8 @@ pub trait Transcriber {
     fn send_audio(&mut self, pcm16: &[i16], sample_rate: u32);
     /// Devuelve los eventos producidos desde la última llamada.
     fn poll_events(&mut self) -> Vec<TranscriptEvent>;
+    /// Cierra el turno en curso al terminar la captura (los finales pueden llegar después).
+    fn finish(&mut self) {}
 }
 
 /// Transcriptor falso: detecta tramos con voz por energía y emite un parcial al empezar
@@ -56,7 +65,7 @@ impl Transcriber for MockTranscriber {
                 self.in_speech = true;
                 self.speech_ms = 0.0;
                 self.events.push(TranscriptEvent::Partial {
-                    segment_id: self.next_id,
+                    segment_id: self.next_id.to_string(),
                     text: "[voz detectada]".into(),
                 });
             }
@@ -66,8 +75,9 @@ impl Transcriber for MockTranscriber {
             self.silence_ms += dur_ms;
             if self.silence_ms >= self.min_silence_ms as f64 {
                 self.events.push(TranscriptEvent::Final {
-                    segment_id: self.next_id,
+                    segment_id: self.next_id.to_string(),
                     text: format!("[segmento simulado de {:.1} s]", self.speech_ms / 1000.0),
+                    latency_ms: None,
                 });
                 self.next_id += 1;
                 self.in_speech = false;
@@ -110,12 +120,12 @@ mod tests {
         let ev = t.poll_events();
         assert_eq!(ev.len(), 2);
         assert!(matches!(
-            ev[0],
-            TranscriptEvent::Partial { segment_id: 1, .. }
+            &ev[0],
+            TranscriptEvent::Partial { segment_id, .. } if segment_id == "1"
         ));
         assert!(matches!(
-            ev[1],
-            TranscriptEvent::Final { segment_id: 1, .. }
+            &ev[1],
+            TranscriptEvent::Final { segment_id, .. } if segment_id == "1"
         ));
     }
 
@@ -126,7 +136,7 @@ mod tests {
             t.send_audio(&tone(300, 0.5), 16_000);
             t.send_audio(&vec![0; 16 * 300], 16_000);
         }
-        let finals: Vec<u64> = t
+        let finals: Vec<String> = t
             .poll_events()
             .into_iter()
             .filter_map(|e| match e {
@@ -134,6 +144,6 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(finals, vec![1, 2]);
+        assert_eq!(finals, vec!["1", "2"]);
     }
 }

@@ -4,11 +4,15 @@
 //! Código desechable: valida decisiones técnicas, no es la arquitectura de la app.
 
 pub mod level;
+pub mod openai;
 pub mod pcm;
 pub mod pipeline;
 pub mod queue;
+pub mod resample;
+pub mod secrets;
 pub mod synthetic;
 pub mod transcriber;
+pub mod turns;
 
 #[cfg(windows)]
 pub mod capture_cpal;

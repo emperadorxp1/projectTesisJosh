@@ -81,6 +81,21 @@ impl SourceMonitor {
         }
     }
 
+    /// Cierra el turno abierto del transcriptor, si lo hay.
+    pub fn finish(&mut self) {
+        if let Some(t) = self.transcriber.as_mut() {
+            t.finish();
+        }
+    }
+
+    /// Eventos de transcripción pendientes, sin procesar audio.
+    pub fn poll_events(&mut self) -> Vec<TranscriptEvent> {
+        self.transcriber
+            .as_mut()
+            .map(|t| t.poll_events())
+            .unwrap_or_default()
+    }
+
     pub fn summary(&self, wall: Duration) -> Summary {
         let samples = self.meter.total_samples();
         let per_sec = self.format.sample_rate as f64 * self.format.channels.max(1) as f64;
