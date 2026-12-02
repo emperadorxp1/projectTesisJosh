@@ -84,7 +84,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Modo demo con fixtures, sin servicios de pago. — Sesión demo con guion de reunión simulado.
 
 ### Criterios de cierre
-- [ ] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows. — `tauri build` OK (MSI + NSIS) y el `.exe` de release arranca y crea la BD. Falta que el usuario pruebe `npm run tauri dev` y la UI a mano.
+- [x] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows. — `tauri build` OK (MSI + NSIS); `tauri dev` y la UI probados a mano por el usuario (2026-12-02).
 - [ ] Todos los tests y linters pasan en local y en CI. — Local OK (Rust 23, frontend 14). CI pendiente de remoto.
 
 ### QA
