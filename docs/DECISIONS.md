@@ -142,3 +142,16 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - La selección de captura se perdía al cambiar de pestaña.
 - Un error de la interfaz dejaba la ventana en blanco con la captura activa. Ahora un ErrorBoundary muestra el aviso y un botón para detenerla.
 **Consecuencias:** riesgo bajo, porque la cola no crece en las sesiones medidas. Si la prueba larga falla, se reabre como corrección antes de la sustentación. Sin Bluetooth disponible, esa QA no se hará con el hardware actual.
+
+## D-021 — Transcripción en tiempo real en la app (fase 3) · 2026-12-02 · Estado: Aceptada
+**Contexto:** conectar la captura (fase 2) con OpenAI Realtime (D-008) cumpliendo SPEC §5.2: parciales y finales sin duplicados, reconexión acotada, sin buffer ilimitado e indicador de IA no disponible.
+**Decisión:**
+- **Red:** `tungstenite` 0.30 síncrono (`native-tls`) en un hilo por conexión, como en el spike (D-014), en lugar de `tokio-tungstenite`. Todo el pipeline de audio usa hilos, y así no depende del runtime de Tauri. `base64` 0.23. Timeouts en la conexión TCP (5 s), en el handshake y en la confirmación de sesión (8 s). Cola de envío acotada (256 lotes de 100 ms): si se llena, el audio se descarta y se cuenta.
+- **Pipeline:** una conexión y un trabajador por fuente transcrita. La captura entrega bloques con `try_send` a una cola de 100 bloques (unos 2 s) y descarta si está llena. Cada trabajador remuestrea a 24 kHz (`rubato`), detecta turnos y envía lotes de 100 ms.
+- **Turnos (ajuste de D-017):** cierre tras 900 ms de silencio. Un turno con menos de 1,2 s de voz espera a la siguiente intervención para dar contexto, salvo que el silencio pase de 3 s. Por encima de 15 s se corta en la primera pausa de 250 ms, y a la fuerza a los 20 s. Umbral de voz 0,01 RMS (≈ -40 dBFS).
+- **Segmentos:** `segment_id = <fuente>-<n.º conexión>-<item_id>`. El proveedor puede repetir `item_id` entre conexiones, y la interfaz no reemplaza un final ya mostrado (lo detectó un test). Los parciales y el final comparten id; los finales desordenados conservan los tiempos de su turno.
+- **Reconexión:** esperas de 0,5 / 1 / 2 / 4 / 8 / 16 s con jitter de ±20 %. Agotadas, la fuente queda «IA no disponible» y la captura sigue. Una conexión de más de 30 s reinicia el contador. Una clave inválida no se reintenta. Sin conexión, el audio se descarta (y se mide), nunca se acumula.
+- **Contrato:** nuevo evento `transcription_status { source, state: disabled|connecting|connected|reconnecting|unavailable, message }`, que se suma a la lista de SPEC §6. `CaptureConfig.transcribe { mic, remote }` (por defecto, ambas; decisión del usuario).
+- **Coste:** con el modo demo de Ajustes activo (valor por defecto) no se llama a OpenAI (AGENTS.md, regla 9). Sin clave, la IA no está disponible y la captura funciona igual.
+- **Medición:** latencia desde el fin de la voz hasta el primer texto y hasta el final (p50/p95), en el log cada 60 s y al terminar, sin contenido. Incluye el cierre de turno (900 ms): con el protocolo de commit manual el texto solo llega después de cerrar el turno.
+**Consecuencias:** coste ≈ 0,017 $/min de voz por fuente. El objetivo de SPEC §9 (parcial p95 ≤ 2 s) depende del cierre de turno: se medirá con audio real.

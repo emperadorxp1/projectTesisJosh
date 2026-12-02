@@ -18,7 +18,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
 | 2 | Audio | completada (D-020) |
-| 3 | Transcripción | pendiente |
+| 3 | Transcripción | en curso |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
 | 6 | Asistente de preguntas | pendiente |
@@ -118,21 +118,21 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 3 — Transcripción · Estado: pendiente
+## Fase 3 — Transcripción · Estado: en curso
 
 **Objetivo:** transcripción en tiempo real por fuente.
 **Spec relacionada:** SPEC §5.2, §6, §9.
 
 ### Tareas
-- [ ] Verificar API, modelos y formato de eventos vigentes del proveedor (no inventarlos).
-- [ ] Adaptador `Transcriber` configurable con eventos parciales, finales y errores.
-- [ ] Una sesión de transcripción por fuente activa.
-- [ ] Orden por IDs/secuencias; reemplazo de parciales sin duplicar texto.
-- [ ] Reconexión con backoff y jitter; reintentos acotados; sin buffer de audio pendiente ilimitado.
-- [ ] Parámetros de idioma (es/en) y términos técnicos si el proveedor lo soporta.
-- [ ] Eventos `transcript_partial`, `transcript_final`, `session_error`; vista de transcripción incremental.
-- [ ] Indicador de "IA no disponible" sin afectar al resto de la app.
-- [ ] Instrumentar timestamps de captura → transcripción.
+- [x] Verificar API, modelos y formato de eventos vigentes del proveedor (no inventarlos). — D-008 (verificado en la documentación oficial el 2026-12-02 y probado con clave real en la fase 0).
+- [ ] Adaptador `Transcriber` configurable con eventos parciales, finales y errores. — `RealtimeTranscriber` + `TranscriptionStream` (D-021); adaptador OpenAI con tests de mensajes y errores. (mock OK, falta validación real desde la app)
+- [x] Una sesión de transcripción por fuente activa. — Un trabajador y una conexión por fuente; activables por separado.
+- [x] Orden por IDs/secuencias; reemplazo de parciales sin duplicar texto. — Tests: un final por segmento, finales desordenados e ids únicos entre conexiones.
+- [ ] Reconexión con backoff y jitter; reintentos acotados; sin buffer de audio pendiente ilimitado. — (mock OK, falta validación real con la red desconectada)
+- [ ] Parámetros de idioma (es/en) y términos técnicos si el proveedor lo soporta. — Idiomas desde Ajustes (`languages`). Términos técnicos: no implementado; falta comprobar en la documentación oficial si `gpt-live-transcribe` admite `prompt` o vocabulario.
+- [x] Eventos `transcript_partial`, `transcript_final`, `session_error`; vista de transcripción incremental. — Más `transcription_status`. Vista en la pestaña Captura, ordenada por inicio de turno.
+- [x] Indicador de "IA no disponible" sin afectar al resto de la app. — Por fuente en el panel y en el indicador global; test de captura sin bloquear con la IA caída.
+- [x] Instrumentar timestamps de captura → transcripción. — p50/p95 de fin de voz → primer texto y → final en el log (sin contenido).
 
 ### Criterios de cierre
 - [ ] Texto parcial y final sin duplicados.
