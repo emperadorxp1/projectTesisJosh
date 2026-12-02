@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+
+import type { EventEnvelope, TranscriptSegment } from "@/ipc/types";
+
+import { applyEvent, initialSessionState, MAX_SEGMENTS, type SessionState } from "./session";
+
+const seg = (id: string, text: string): TranscriptSegment => ({
+  segment_id: id,
+  source: "remote_audio",
+  start_ms: 0,
+  end_ms: 100,
+  text,
+});
+
+const env = (sequence: number, e: Omit<EventEnvelope, "schema_version" | "session_id" | "sequence">, session_id = "s1") =>
+  ({ schema_version: 1, session_id, sequence, ...e }) as EventEnvelope;
+
+const started = (): SessionState =>
+  applyEvent(initialSessionState, env(1, { type: "session_status", payload: { status: "running", demo: true } }));
+
+describe("applyEvent", () => {
+  it("starts a session on session_status", () => {
+    const s = started();
+    expect(s).toMatchObject({ sessionId: "s1", status: "running", demo: true, lastSequence: 1 });
+  });
+
+  it("replaces partials and keeps the final", () => {
+    let s = started();
+    s = applyEvent(s, env(2, { type: "transcript_partial", payload: seg("a", "Hola") }));
+    s = applyEvent(s, env(3, { type: "transcript_partial", payload: seg("a", "Hola qué") }));
+    expect(s.segments).toHaveLength(1);
+    expect(s.segments[0]).toMatchObject({ text: "Hola qué", isFinal: false });
+    s = applyEvent(s, env(4, { type: "transcript_final", payload: seg("a", "Hola, ¿qué tal?") }));
+    s = applyEvent(s, env(5, { type: "transcript_partial", payload: seg("a", "tardío") }));
+    expect(s.segments[0]).toMatchObject({ text: "Hola, ¿qué tal?", isFinal: true });
+  });
+
+  it("ignores duplicate or out-of-order sequences", () => {
+    let s = started();
+    s = applyEvent(s, env(3, { type: "transcript_final", payload: seg("a", "uno") }));
+    const before = s;
+    s = applyEvent(s, env(2, { type: "transcript_final", payload: seg("b", "viejo") }));
+    s = applyEvent(s, env(3, { type: "transcript_final", payload: seg("c", "duplicado") }));
+    expect(s).toBe(before);
+  });
+
+  it("ignores unknown schema versions", () => {
+    const s = started();
+    const e = { ...env(2, { type: "transcript_final", payload: seg("a", "x") }), schema_version: 2 };
+    expect(applyEvent(s, e)).toBe(s);
+  });
+
+  it("ignores stale events from other sessions and resets on a new one", () => {
+    let s = started();
+    s = applyEvent(s, env(2, { type: "transcript_final", payload: seg("a", "uno") }));
+    expect(applyEvent(s, env(9, { type: "transcript_final", payload: seg("z", "otra") }, "s0"))).toBe(s);
+    s = applyEvent(s, env(1, { type: "session_status", payload: { status: "starting", demo: true } }, "s2"));
+    expect(s).toMatchObject({ sessionId: "s2", status: "starting", segments: [] });
+  });
+
+  it("records errors", () => {
+    const s = applyEvent(started(), env(2, { type: "session_error", payload: { code: "x", message: "falló" } }));
+    expect(s.lastError).toBe("falló");
+  });
+
+  it("caps the number of segments in memory", () => {
+    let s = started();
+    for (let i = 0; i < MAX_SEGMENTS + 10; i++) {
+      s = applyEvent(s, env(i + 2, { type: "transcript_final", payload: seg(`id${i}`, `t${i}`) }));
+    }
+    expect(s.segments).toHaveLength(MAX_SEGMENTS);
+    expect(s.segments[0].id).toBe("id10");
+  });
+});

@@ -1,51 +1,63 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { useEffect, useState } from "react";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DemoPanel } from "@/features/meeting/DemoPanel";
+import { SettingsPanel } from "@/features/settings/SettingsPanel";
+import { useAppEvents } from "@/hooks/useAppEvents";
+import { commands } from "@/ipc/commands";
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+const MODES = [
+  { title: "Reunión", description: "Transcripción, preguntas detectadas y respuestas sugeridas.", phase: 6 },
+  { title: "Exposición", description: "Teleprompter manual, temporizado o guiado por voz.", phase: 4 },
+  { title: "Híbrido", description: "Exposición con asistencia de preguntas y retorno al guion.", phase: 7 },
+];
+
+export default function App() {
+  useAppEvents();
+  const [version, setVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    commands
+      .getAppInfo()
+      .then((i) => setVersion(i.version))
+      .catch(() => setVersion(null));
+  }, []);
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-6">
+      <header className="flex items-baseline justify-between">
+        <h1 className="text-2xl font-semibold">Meeting Copilot</h1>
+        {version && <span className="font-mono text-xs text-muted-foreground">v{version}</span>}
+      </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <Tabs defaultValue="home">
+        <TabsList>
+          <TabsTrigger value="home">Inicio</TabsTrigger>
+          <TabsTrigger value="demo">Demo</TabsTrigger>
+          <TabsTrigger value="settings">Ajustes</TabsTrigger>
+        </TabsList>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+        <TabsContent value="home" className="grid gap-4 pt-2 sm:grid-cols-3">
+          {MODES.map((m) => (
+            <Card key={m.title} aria-disabled className="opacity-70">
+              <CardHeader>
+                <CardTitle>{m.title}</CardTitle>
+                <CardDescription>{m.description}</CardDescription>
+                <CardDescription className="text-xs">Disponible en la fase {m.phase}.</CardDescription>
+              </CardHeader>
+            </Card>
+          ))}
+        </TabsContent>
+
+        <TabsContent value="demo" className="pt-2">
+          <DemoPanel />
+        </TabsContent>
+
+        <TabsContent value="settings" className="pt-2">
+          <SettingsPanel />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
-
-export default App;
