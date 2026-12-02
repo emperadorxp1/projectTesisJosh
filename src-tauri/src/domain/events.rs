@@ -40,6 +40,28 @@ pub struct AudioLevel {
     pub dropped_samples: u64,
 }
 
+/// Estado de la transcripción de una fuente. Si la IA no está disponible, la captura sigue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscriptionState {
+    /// No se transcribe esta fuente (modo demo, desactivada o sin clave).
+    Disabled,
+    Connecting,
+    Connected,
+    /// Conexión perdida: reintentando con espera creciente.
+    Reconnecting,
+    /// Reintentos agotados o error no recuperable: la IA no está disponible.
+    Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TranscriptionStatus {
+    pub source: AudioSourceKind,
+    pub state: TranscriptionState,
+    /// Motivo legible (sin secretos ni contenido).
+    pub message: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TranscriptSegment {
     pub segment_id: String,
@@ -57,6 +79,7 @@ pub enum AppEvent {
     TranscriptFinal(TranscriptSegment),
     SessionError { code: String, message: String },
     AudioLevel(AudioLevel),
+    TranscriptionStatus(TranscriptionStatus),
 }
 
 impl AppEvent {
@@ -68,6 +91,7 @@ impl AppEvent {
             AppEvent::TranscriptFinal(_) => "transcript_final",
             AppEvent::SessionError { .. } => "session_error",
             AppEvent::AudioLevel(_) => "audio_level",
+            AppEvent::TranscriptionStatus(_) => "transcription_status",
         }
     }
 }
@@ -175,6 +199,11 @@ mod tests {
                 code: "x".into(),
                 message: "y".into(),
             },
+            AppEvent::TranscriptionStatus(TranscriptionStatus {
+                source: AudioSourceKind::LocalMic,
+                state: TranscriptionState::Unavailable,
+                message: None,
+            }),
         ];
         for e in events {
             let v = serde_json::to_value(EventSequencer::new("s").wrap(e.clone())).unwrap();

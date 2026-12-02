@@ -5,3 +5,4 @@ pub mod demo;
 pub mod persistence;
 pub mod secrets;
 pub mod tauri_sink;
+pub mod transcription;

@@ -8,14 +8,17 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::application::demo_session::DemoSession;
+use crate::application::transcription::pipeline::TranscriptionOptions;
+use crate::application::transcription::sink_factory;
 use crate::domain::audio::{AudioApp, AudioDevices, CaptureConfig};
 use crate::domain::events::SCHEMA_VERSION;
-use crate::domain::ports::Provider;
+use crate::domain::ports::{Provider, RealtimeTranscriber};
 use crate::domain::settings::Settings;
 use crate::error::{AppError, AppResult};
 use crate::infrastructure::demo::sample_script;
 use crate::infrastructure::secrets::validate_secret;
 use crate::infrastructure::tauri_sink::TauriEventSink;
+use crate::infrastructure::transcription::openai::OpenAiTranscriber;
 use crate::state::AppState;
 
 #[derive(Serialize)]
@@ -158,9 +161,28 @@ pub async fn start_session(
             "detén la demo antes de capturar audio real".into(),
         ));
     }
+    let settings = state.settings.load().await?;
+    // La clave se lee aquí, en el backend, y solo la usa el adaptador (nunca llega a la UI).
+    let connector: Option<Arc<dyn RealtimeTranscriber>> = if settings.demo_mode {
+        None
+    } else {
+        let secrets = state.secrets.clone();
+        blocking(move || secrets.get(Provider::OpenAi))
+            .await?
+            .map(|key| Arc::new(OpenAiTranscriber::new(key)) as Arc<dyn RealtimeTranscriber>)
+    };
+    let factory = sink_factory(
+        config.transcribe,
+        settings.demo_mode,
+        connector,
+        TranscriptionOptions {
+            languages: settings.transcription_languages.clone(),
+            ..Default::default()
+        },
+    );
     let c = state.capture.clone();
     let sink = Arc::new(TauriEventSink::new(app));
-    let id = blocking(move || c.start(sink, &config)).await?;
+    let id = blocking(move || c.start(sink, &config, factory)).await?;
     tracing::info!("captura iniciada");
     Ok(id)
 }

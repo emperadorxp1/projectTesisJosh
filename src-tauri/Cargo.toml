@@ -33,6 +33,8 @@ rtrb = "0.4"
 rubato = "5.1"
 audioadapter-buffers = "5"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+tungstenite = { version = "0.30", features = ["native-tls"] }
+base64 = "0.23"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

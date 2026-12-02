@@ -52,6 +52,33 @@ pub struct CaptureConfig {
     pub mic: Option<MicTarget>,
     pub remote: Option<RemoteTarget>,
     pub consent: bool,
+    /// Qué fuentes se transcriben (por defecto, todas las capturadas).
+    #[serde(default)]
+    pub transcribe: TranscribeTargets,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+pub struct TranscribeTargets {
+    pub mic: bool,
+    pub remote: bool,
+}
+
+impl Default for TranscribeTargets {
+    fn default() -> Self {
+        Self {
+            mic: true,
+            remote: true,
+        }
+    }
+}
+
+impl TranscribeTargets {
+    pub fn includes(&self, kind: AudioSourceKind) -> bool {
+        match kind {
+            AudioSourceKind::LocalMic => self.mic,
+            AudioSourceKind::RemoteAudio => self.remote,
+        }
+    }
 }
 
 /// Qué abrir en el backend de audio, ya resuelto por fuente.
@@ -146,6 +173,7 @@ mod tests {
             mic: mic.then_some(MicTarget { device_id: None }),
             remote,
             consent,
+            transcribe: Default::default(),
         }
     }
 

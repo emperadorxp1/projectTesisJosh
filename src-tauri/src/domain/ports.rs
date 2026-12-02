@@ -96,7 +96,51 @@ pub trait ActiveCapture: Send {
     fn stop(self: Box<Self>);
 }
 
-/// Destino de los bloques de audio ya convertidos (la transcripción, en la fase 3).
+/// Destino de los bloques de audio ya convertidos (la transcripción).
 pub trait FrameSink: Send {
     fn push(&mut self, frame: AudioFrame);
+    /// La captura termina: cerrar lo pendiente (se llama una vez, desde el trabajador).
+    fn finish(&mut self) {}
+}
+
+/// Evento de una conexión de transcripción en tiempo real (protocolo de turnos de D-008).
+#[derive(Debug, Clone, PartialEq)]
+pub enum StreamEvent {
+    /// El proveedor aceptó un turno cerrado con `commit` y le asignó `item_id`.
+    Committed { item_id: String },
+    /// Texto parcial incremental de un turno.
+    Delta { item_id: String, delta: String },
+    /// Texto final de un turno.
+    Completed { item_id: String, transcript: String },
+    /// El proveedor no pudo transcribir un turno.
+    Failed { item_id: String, message: String },
+    /// Error no fatal del proveedor (la conexión sigue).
+    Error { message: String },
+    /// La conexión se cerró o se perdió.
+    Closed { reason: String },
+}
+
+/// Fallo al conectar. `retryable = false` para errores que no se arreglan reintentando
+/// (p. ej. clave inválida).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectError {
+    pub message: String,
+    pub retryable: bool,
+}
+
+/// Proveedor de transcripción en tiempo real: abre una conexión por fuente.
+pub trait RealtimeTranscriber: Send + Sync {
+    /// Conecta y configura la sesión. Bloquea hasta que está lista o falla.
+    fn connect(&self, languages: &[String]) -> Result<Box<dyn TranscriptionStream>, ConnectError>;
+}
+
+/// Conexión abierta. Las llamadas no bloquean: el envío ocurre en el hilo de red.
+/// Al soltarla se cierra la conexión.
+pub trait TranscriptionStream: Send {
+    /// Audio mono PCM16 a 24 kHz. Devuelve `false` si la conexión ya no existe.
+    fn append(&mut self, pcm16: &[i16]) -> bool;
+    /// Cierra el turno en curso. Devuelve `false` si la conexión ya no existe.
+    fn commit(&mut self) -> bool;
+    /// Eventos recibidos desde la última llamada.
+    fn poll(&mut self) -> Vec<StreamEvent>;
 }
