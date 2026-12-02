@@ -115,3 +115,15 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Contexto:** el usuario creó el repositorio en GitHub (`emperadorxp1/projectTesisJosh`) y decidió usar GitHub en lugar de GitLab. Sustituye a D-006.
 **Decisión:** CI en GitHub Actions (`.github/workflows/ci.yml`), en push a `main` y `fase-*` y en pull requests. Job `frontend` en `ubuntu-latest` (Node 24: lint, typecheck, test). Job `rust-windows` en `windows-latest` (Windows Server 2025, Rust 1.100 preinstalado): fmt, clippy y tests de `src-tauri` y del spike, con caché `Swatinem/rust-cache@v2`. Acciones `checkout@v7` y `setup-node@v7`, verificadas el 2026-12-02. `main` parte del commit inicial de la documentación; cada fase se integra por pull request.
 **Consecuencias:** se elimina `.gitlab-ci.yml`. AGENTS.md, SPEC §3/§4, ROADMAP y close-phase hablan de GitHub y pull requests. El `tauri build` en CI se añade en la fase 9 (distribución).
+
+## D-019 — Motor de audio de la app (fase 2) · 2026-12-02 · Estado: Aceptada
+**Contexto:** pasar la captura del spike a la app con robustez (SPEC §5.1) y preparar la fase 3.
+**Decisión:**
+- **Remuestreo:** `rubato` 5.1 (MIT/Apache-2.0), `Async` sinc con 128 puntos y ventana BlackmanHarris2, mono, por bloques de 1024. Sustituye al remuestreador lineal del spike, que no filtra el aliasing al pasar de 48 a 24 kHz (lo comprueba un test con un tono de 15 kHz). `process_into_buffer` no reserva memoria. El pipeline de la fase 2 entrega bloques mono a la frecuencia nativa; el remuestreo a 24 kHz se conecta en la fase 3, delante del transcriptor.
+- **Procesos:** `sysinfo` 0.40 (MIT) da el nombre y el padre de cada proceso. `list_audio_apps` toma los PID de las sesiones de audio WASAPI de todas las salidas y sube hasta el proceso raíz con el mismo ejecutable. En el equipo de referencia devuelve Chrome con PID 7672, el mismo que se buscó a mano en la fase 0.
+- **Dispositivos por id estable** (id de endpoint WASAPI), no por índice. En WASAPI, cpal usa el mismo id, así que micrófono y loopback comparten identificador.
+- **Pausa = liberar los dispositivos** (el indicador de micrófono del sistema se apaga); reanudar los reabre. Cada reapertura marca discontinuidad en el siguiente bloque.
+- **Reconexión limitada:** ante un fallo del dispositivo se reintenta a los 0,25 / 0,5 / 1 / 2 / 4 s; si no se recupera, la sesión se detiene con aviso (`session_error` `device_lost`). Las fuentes que siguen al predeterminado se reabren si este cambia (comprobación cada 2 s).
+- **Colas:** SPSC `rtrb` de capacidad fija (2 s de 8 canales a 48 kHz). Si se llenan, se descartan las muestras nuevas, se cuentan y se marca discontinuidad. `audio_level` (cada 100 ms) informa de la ocupación y los descartes; el log resume cada 60 s, sin contenido.
+- Una sola sesión de captura a la vez, excluyente con la demo. Al cerrar la app se libera la captura.
+**Consecuencias:** el puerto `AudioSource` del SPEC §6 se materializa como `AudioBackend` + `ActiveCapture` + `FrameSink`. La fase 3 implementa `FrameSink` con el remuestreo y el transcriptor.

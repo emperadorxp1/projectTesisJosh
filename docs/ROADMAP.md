@@ -17,7 +17,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 |---|---|---|
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
-| 2 | Audio | pendiente |
+| 2 | Audio | en curso |
 | 3 | Transcripción | pendiente |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
@@ -92,28 +92,28 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 2 — Audio · Estado: pendiente
+## Fase 2 — Audio · Estado: en curso
 
 **Objetivo:** motor de audio robusto con fuentes separadas.
 **Spec relacionada:** SPEC §5.1, §9.
 
 ### Tareas
-- [ ] `list_audio_devices` y selección de dispositivos; medidor de nivel (`audio_level`) con frecuencia limitada.
-- [ ] Adaptador WASAPI loopback (`remote_audio`) y adaptador CPAL (`local_mic`), con timestamps y secuencias.
-- [ ] Ring buffer / cola acotada no bloqueante entre callback y workers; nada de red, disco ni trabajo pesado en el callback.
-- [ ] Política explícita de descarte ante saturación y registro de discontinuidades.
-- [ ] Detección de silencio; conversión de formato (`rubato`, mono).
-- [ ] Cancelación cooperativa; liberar dispositivos al parar; reconexión controlada ante cambio de hardware.
-- [ ] Captura por proceso de Zoom si el spike la validó; si no, fallback a dispositivo completo con aviso y consentimiento.
-- [ ] `start_session`, `stop_session`, `set_capture_paused`; indicador visible de captura y consentimiento explícito.
-- [ ] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares.
+- [x] `list_audio_devices` y selección de dispositivos; medidor de nivel (`audio_level`) con frecuencia limitada. — Ids estables de endpoint; `audio_level` cada 100 ms por fuente. Enumeración validada con el hardware real (test `system_audio`, ignorado por defecto).
+- [ ] Adaptador WASAPI loopback (`remote_audio`) y adaptador CPAL (`local_mic`), con timestamps y secuencias. — (mock OK, falta validación real desde la app) Secuencia sin huecos y `start_ms` por fuente probados con el backend simulado.
+- [x] Ring buffer / cola acotada no bloqueante entre callback y workers; nada de red, disco ni trabajo pesado en el callback. — `rtrb` SPSC con `read_chunk`; el callback solo convierte y empuja.
+- [x] Política explícita de descarte ante saturación y registro de discontinuidades. — Descarta las muestras nuevas, las cuenta y marca `discontinuity`; probado con saturación forzada.
+- [x] Detección de silencio; conversión de formato (`rubato`, mono). — Mezcla a mono en el pipeline; `rubato` sinc probado (nivel en banda y antialiasing), se conecta en la fase 3 (D-019).
+- [ ] Cancelación cooperativa; liberar dispositivos al parar; reconexión controlada ante cambio de hardware. — (mock OK, falta validación real) Probados parada, pausa con liberación, reintentos limitados, rendición segura y cambio de predeterminado.
+- [ ] Captura por proceso de Zoom si el spike la validó; si no, fallback a dispositivo completo con aviso y consentimiento. — Selector de apps con PID raíz automático (Chrome detectado). Falta probar con Zoom.
+- [x] `start_session`, `stop_session`, `set_capture_paused`; indicador visible de captura y consentimiento explícito. — Sin consentimiento no se abre nada; una sesión a la vez; indicador rojo global con botón Detener.
+- [x] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares. — Se muestra al elegir una salida completa.
 
 ### Criterios de cierre
 - [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas.
 - [ ] Recursos liberados al parar (verificado).
 
 ### QA
-- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación.
+- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación. — Tests unitarios OK (cola, sesión, controlador). El usuario no tiene auriculares Bluetooth: QA solo con USB (G733, QuadCast).
 
 ---
 
