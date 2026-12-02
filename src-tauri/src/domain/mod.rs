@@ -1,0 +1,5 @@
+//! Dominio: entidades, contratos y puertos. No depende de Tauri ni de infraestructura.
+
+pub mod events;
+pub mod ports;
+pub mod settings;

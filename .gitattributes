@@ -1,0 +1,5 @@
+# Saltos de línea LF en el repo (las migraciones SQL se verifican por hash).
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
