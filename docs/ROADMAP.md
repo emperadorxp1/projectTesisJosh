@@ -1,0 +1,292 @@
+# Roadmap — Meeting Copilot AI
+
+Cada fase se cierra con demo reproducible, tests, documentación de decisiones y revisión de QA. No iniciar toda la aplicación simultáneamente: **implementar solo la siguiente fase pendiente**. Priorizar fases 0–8 antes de funcionalidades avanzadas.
+
+No se fija plazo calendario: la duración depende del spike, disponibilidad del desarrollador y validación de proveedores.
+
+**Cómo usar este archivo (agentes):**
+- Estados posibles: `pendiente` · `en curso` · `completada` · `bloqueada`. Solo una fase `en curso` a la vez.
+- Marca `[x]` una tarea solo cuando esté implementada **y** probada. Si se probó con mocks y falta validación real, deja `[ ]` y añade `(mock OK, falta validación real)`.
+- Un criterio de cierre solo se marca con evidencia (comando ejecutado, resultado real, demo). Nunca marcar algo que no se ejecutó.
+- QA es siempre la última subtarea de la fase.
+- Si cambia el alcance de una tarea, regístralo en [DECISIONS.md](DECISIONS.md) y marca la tarea como modificada; no la borres en silencio.
+
+## Resumen
+
+| Fase | Nombre | Estado |
+|---|---|---|
+| 0 | Spike técnico | en curso |
+| 1 | Base del proyecto | pendiente |
+| 2 | Audio | pendiente |
+| 3 | Transcripción | pendiente |
+| 4 | Teleprompter básico | pendiente |
+| 5 | Teleprompter por voz | pendiente |
+| 6 | Asistente de preguntas | pendiente |
+| 7 | Modo híbrido | pendiente |
+| 8 | MVP release | pendiente |
+| 9 | V1.1 — Documentos y RAG | pendiente |
+| 10 | V1.2 — Ensayo y analítica | pendiente |
+| 11 | Futuro | pendiente |
+
+---
+
+## Fase 0 — Spike técnico · Estado: en curso
+
+**Objetivo:** validar WASAPI, CPAL, formato PCM, credenciales y conexión IA con una prueba mínima en Rust, antes de construir la app.
+**Spec relacionada:** SPEC §5.1, §5.2, §3, §14.
+**Código:** `spikes/audio-spike/` (ver su README).
+
+### Tareas
+- [x] Verificar versión/build de Windows, toolchain Rust (MSVC) y dispositivos de audio disponibles; registrar en DECISIONS.md. (D-007)
+- [ ] Verificar en documentación oficial las versiones vigentes de `cpal`, `wasapi` (o bindings `windows`), `tokio` y del proveedor de transcripción. (crates de audio verificados en D-013; proveedor pendiente de API key, D-008)
+- [x] Crear un binario/crate Rust mínimo de spike (p. ej. `spikes/audio-spike/`), fuera de la futura app.
+- [x] Enumerar dispositivos de entrada y salida. (probado con hardware real)
+- [ ] Capturar audio del sistema por WASAPI loopback y medir nivel RMS. (implementado: `capture --source loopback`; falta validación real)
+- [ ] Capturar micrófono con CPAL de forma independiente y medir nivel RMS. (implementado: `capture --source mic`; falta validación real)
+- [ ] Documentar formato PCM obtenido (sample rate, canales, formato) y la conversión necesaria para el proveedor. (formatos de los dispositivos en D-007; conversión a mono/PCM16 implementada; falta el formato que exige el proveedor)
+- [ ] Comprobar si la captura por proceso (Zoom) es viable en el build de Windows disponible. (implementado: `capture --pid`; falta probar con Zoom)
+- [ ] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). (pendiente: sin API key)
+- [ ] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. (puerto `Transcriber` + mock OK; falta proveedor real)
+- [x] Datos sintéticos para cuando falte hardware. (generador de tono en código, `synthetic` + test de integración; sin archivos en `tests/fixtures/`)
+
+### Criterios de cierre
+- [ ] Captura autorizada de audio real (loopback y micrófono) demostrada.
+- [ ] Transcripción de ese audio demostrada.
+- [ ] Limitaciones y hallazgos registrados en DECISIONS.md (incluido si la captura por proceso es viable).
+
+### QA
+- [ ] Revisar que no se guarda audio ni se loguean claves.
+- [ ] Informe de cierre con comandos ejecutados y resultados reales.
+
+### Fuera de alcance
+- UI completa, RAG, teleprompter. La captura real no se considera aprobada con datos sintéticos.
+
+---
+
+## Fase 1 — Base del proyecto · Estado: pendiente
+
+**Objetivo:** esqueleto Tauri 2 + React compilando con CI, contratos, settings y manejo de errores.
+**Spec relacionada:** SPEC §2, §3, §4, §6, §7, §10, §11.
+
+### Tareas
+- [ ] `git init` (si falta) y generar app Tauri + React + TypeScript en la raíz (SPEC §11).
+- [ ] Fijar lockfiles (`Cargo.lock`, `package-lock.json`); `.gitignore` y `.env.example` sin secretos.
+- [ ] Configurar Tailwind, shadcn/ui y Zustand (verificar versiones).
+- [ ] Estructura de capas Rust: `domain`, `application`, `infrastructure`, `commands`, `events` (solo lo que se use).
+- [ ] Definir puertos (`AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository`, `SecretStore`) y adaptadores falsos.
+- [ ] Sobre de eventos versionado (`schema_version`, `session_id`, `sequence`, `type`, `payload`).
+- [ ] Errores estructurados (`thiserror`/`anyhow`) y `tracing` con redacción.
+- [ ] SQLite + `sqlx` con migraciones versionadas; tabla `settings`.
+- [ ] `SecretStore` sobre el almacén del SO (`keyring` o equivalente) y comando `set_provider_secret`.
+- [ ] Capacidades Tauri mínimas por ventana.
+- [ ] Scripts npm: `lint`, `typecheck`, `test`. Actualizar la sección de comandos de AGENTS.md.
+- [ ] `.gitlab-ci.yml` con fmt, clippy, tests Rust, lint/typecheck/test frontend y build en runner Windows.
+- [ ] Modo demo con fixtures, sin servicios de pago.
+
+### Criterios de cierre
+- [ ] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows.
+- [ ] Todos los tests y linters pasan en local y en CI.
+
+### QA
+- [ ] Revisar permisos Tauri, ausencia de secretos en repo/logs y variables `VITE_*`.
+
+---
+
+## Fase 2 — Audio · Estado: pendiente
+
+**Objetivo:** motor de audio robusto con fuentes separadas.
+**Spec relacionada:** SPEC §5.1, §9.
+
+### Tareas
+- [ ] `list_audio_devices` y selección de dispositivos; medidor de nivel (`audio_level`) con frecuencia limitada.
+- [ ] Adaptador WASAPI loopback (`remote_audio`) y adaptador CPAL (`local_mic`), con timestamps y secuencias.
+- [ ] Ring buffer / cola acotada no bloqueante entre callback y workers; nada de red, disco ni trabajo pesado en el callback.
+- [ ] Política explícita de descarte ante saturación y registro de discontinuidades.
+- [ ] Detección de silencio; conversión de formato (`rubato`, mono).
+- [ ] Cancelación cooperativa; liberar dispositivos al parar; reconexión controlada ante cambio de hardware.
+- [ ] Captura por proceso de Zoom si el spike la validó; si no, fallback a dispositivo completo con aviso y consentimiento.
+- [ ] `start_session`, `stop_session`, `set_capture_paused`; indicador visible de captura y consentimiento explícito.
+- [ ] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares.
+
+### Criterios de cierre
+- [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas.
+- [ ] Recursos liberados al parar (verificado).
+
+### QA
+- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación.
+
+---
+
+## Fase 3 — Transcripción · Estado: pendiente
+
+**Objetivo:** transcripción en tiempo real por fuente.
+**Spec relacionada:** SPEC §5.2, §6, §9.
+
+### Tareas
+- [ ] Verificar API, modelos y formato de eventos vigentes del proveedor (no inventarlos).
+- [ ] Adaptador `Transcriber` configurable con eventos parciales, finales y errores.
+- [ ] Una sesión de transcripción por fuente activa.
+- [ ] Orden por IDs/secuencias; reemplazo de parciales sin duplicar texto.
+- [ ] Reconexión con backoff y jitter; reintentos acotados; sin buffer de audio pendiente ilimitado.
+- [ ] Parámetros de idioma (es/en) y términos técnicos si el proveedor lo soporta.
+- [ ] Eventos `transcript_partial`, `transcript_final`, `session_error`; vista de transcripción incremental.
+- [ ] Indicador de "IA no disponible" sin afectar al resto de la app.
+- [ ] Instrumentar timestamps de captura → transcripción.
+
+### Criterios de cierre
+- [ ] Texto parcial y final sin duplicados.
+- [ ] Fallos de red visibles para el usuario.
+
+### QA
+- [ ] Medir latencia p50/p95; test de integración con transcriptor simulado; prueba con red desconectada.
+
+---
+
+## Fase 4 — Teleprompter básico · Estado: pendiente
+
+**Objetivo:** teleprompter manual y temporizado, offline.
+**Spec relacionada:** SPEC §5.5, §7, §8.
+
+### Tareas
+- [ ] Editor de guion por secciones (títulos, orden), guardado local de borradores (`scripts`, `script_sections`, `save_script`).
+- [ ] Ventana flotante: tamaño de letra, ancho, interlineado, opacidad, tema, margen de lectura, espejo, siempre visible opcional.
+- [ ] Modo manual (teclado/mouse) y automático (80–220 ppm), avance con reloj monotónico sin deriva.
+- [ ] Controles: iniciar, pausar, reanudar, reiniciar, sección siguiente/anterior, reposicionamiento (`seek_script`).
+- [ ] Cronómetro, duración objetivo, progreso por palabras y sección, tiempo restante estimado.
+- [ ] Guardar posición al pausar o cambiar de modo.
+- [ ] Atajos globales configurables (SPEC §8).
+
+### Criterios de cierre
+- [ ] Guion editable y lectura offline.
+- [ ] Pausa y navegación conservan el cursor.
+
+### QA
+- [ ] Tests React de controles/navegación/accesibilidad; prueba sin conexión y sin Zoom.
+
+---
+
+## Fase 5 — Teleprompter por voz · Estado: pendiente
+
+**Objetivo:** seguimiento determinista de la lectura.
+**Spec relacionada:** SPEC §5.5 (algoritmo de seguimiento por voz).
+
+### Tareas
+- [ ] Tokenización con mapa a offsets originales y normalización (mayúsculas, puntuación, acentos, números).
+- [ ] Alineador por distancia de edición a nivel de palabra en ventana alrededor del cursor.
+- [ ] Puntuación por similitud, longitud, continuidad y distancia; penalización de repeticiones ambiguas.
+- [ ] Histéresis y umbral de confianza; mantener cursor en silencio/improvisación.
+- [ ] Resincronización explícita y búsqueda ampliada tras fallos.
+- [ ] Evento `script_position_changed`; resaltado y desplazamiento a la línea de lectura en React.
+- [ ] Solo el canal `local_mic` mueve el cursor.
+
+### Criterios de cierre
+- [ ] Pruebas de lectura literal, pausas, omisiones y repeticiones (≥ 95% checkpoints a ±5 palabras como objetivo inicial).
+- [ ] La voz remota no mueve el cursor.
+
+### QA
+- [ ] Batería de regresión del alineador con corpus propio; documentar umbrales elegidos en DECISIONS.md.
+
+---
+
+## Fase 6 — Asistente de preguntas · Estado: pendiente
+
+**Objetivo:** detectar preguntas y sugerir respuestas en streaming.
+**Spec relacionada:** SPEC §5.3, §5.4, §6.
+
+### Tareas
+- [ ] Segmentación de intervenciones y reglas de candidatura (no depender solo de "¿?").
+- [ ] Clasificación estructurada con IA cuando sea necesario (JSON de SPEC §5.3) y deduplicación.
+- [ ] Ignorar por defecto preguntas del micrófono propio.
+- [ ] Context manager: ventana reciente + resumen acumulativo, con límites de tokens.
+- [ ] `AnswerGenerator` con streaming (`answer_delta`, `answer_completed`), cancelar (`cancel_answer`), reintentar y copiar.
+- [ ] Modo manual (`ask_question`) y selección de intervención.
+- [ ] Indicar base de la respuesta; explicitar incertidumbre; tratar transcripciones como datos no confiables.
+- [ ] IDs por pregunta para descartar respuestas tardías; límites de concurrencia y timeout.
+- [ ] Ventana del asistente (SPEC §8).
+
+### Criterios de cierre
+- [ ] Preguntas explícitas e implícitas generan respuesta.
+- [ ] Las no-preguntas no generan respuesta automáticamente.
+
+### QA
+- [ ] Corpus etiquetado: medir precision/recall (objetivo ≥ 90%); medir latencia de primer token; pruebas de inyección de instrucciones.
+
+---
+
+## Fase 7 — Modo híbrido · Estado: pendiente
+
+**Objetivo:** exposición con asistencia de preguntas y retorno al guion.
+**Spec relacionada:** SPEC §5.6.
+
+### Tareas
+- [ ] Máquina de estados de sesión (diagrama SPEC §5.6) separando captura, teleprompter y respuesta.
+- [ ] Aviso de pregunta remota sin detener captura.
+- [ ] Pausa automática configurable (desactivada por defecto); congelar cursor y suspender alineación al pausar.
+- [ ] Cola acotada de preguntas con opción de descartar.
+- [ ] Retomar desde el cursor guardado (botón/atajo Ctrl+Shift+R).
+
+### Criterios de cierre
+- [ ] Una pregunta interrumpe opcionalmente, la respuesta aparece y el guion retoma la posición.
+
+### QA
+- [ ] Tests unitarios de la máquina de estados; prueba E2E con audio remoto y micrófono simultáneos.
+
+---
+
+## Fase 8 — MVP release · Estado: pendiente
+
+**Objetivo:** versión instalable y verificada.
+**Spec relacionada:** SPEC §7, §8, §9, §10.
+
+### Tareas
+- [ ] Revisión de privacidad: opt-in de historial, retención y borrado, sin audio guardado, logs redaccionados.
+- [ ] Mostrar proveedor externo y datos transferidos.
+- [ ] Atajos configurables y validados contra colisiones.
+- [ ] QA prolongado: sesión de 60 min (CPU/RAM, colas, pérdidas).
+- [ ] Instalador Windows.
+
+### Criterios de cierre
+- [ ] Instalación limpia, sesión completa y desinstalación verificadas.
+- [ ] Metas de SPEC §9 medidas y documentadas (alcanzadas o con plan de ajuste).
+
+### QA
+- [ ] Batería completa de SPEC §10.
+
+---
+
+## Fase 9 — V1.1 Documentos y RAG · Estado: pendiente
+
+**Spec relacionada:** SPEC §5.7.
+
+### Tareas
+- [ ] Importación TXT/MD, DOCX, PDF con texto y PPTX (páginas, diapositivas, notas).
+- [ ] Validaciones de seguridad (tamaño, MIME, zip bombs, rutas).
+- [ ] Chunks con metadatos y búsqueda SQLite FTS5; embeddings solo tras evaluar.
+- [ ] Respuestas con citas documento/página/diapositiva.
+- [ ] Generación de guion desde documentos (presupuesto = minutos × ppm × 0.90).
+- [ ] Autorización antes de enviar documentos a IA; exclusión y borrado.
+
+### Criterios de cierre
+- [ ] Respuestas con citas verificables; importación y eliminación de documentos.
+
+---
+
+## Fase 10 — V1.2 Ensayo y analítica · Estado: pendiente
+
+**Spec relacionada:** SPEC §5.8.
+
+### Tareas
+- [ ] Simulación de preguntas; métricas de ritmo, pausas, muletillas, cobertura y duración por sección.
+- [ ] Separar métricas calculadas de valoraciones generadas por IA; exportar informe.
+
+### Criterios de cierre
+- [ ] Informe reproducible con métricas y sus límites.
+
+---
+
+## Fase 11 — Futuro · Estado: pendiente
+
+**Spec relacionada:** SPEC §13.
+
+- [ ] Integraciones oficiales (Zoom RTMS), macOS/Linux (adaptador de captura propio), SaaS AWS.
+- Criterio: diseños y pruebas independientes por plataforma. No implementar sin validar demanda y registrar la decisión.
