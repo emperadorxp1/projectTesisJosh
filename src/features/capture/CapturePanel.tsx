@@ -8,27 +8,36 @@ import type { AppError, AudioApp, AudioDevices, CaptureConfig } from "@/ipc/type
 import { useCaptureForm } from "@/stores/captureForm";
 import { useSessionStore } from "@/stores/session";
 
+import { TranscriptView } from "@/features/meeting/TranscriptView";
+
 import { LevelMeter } from "./LevelMeter";
+import { TranscriptionStatusList } from "./TranscriptionStatus";
 
 const LIVE = ["starting", "running", "paused", "reconnecting"];
 const selectClass = "h-9 w-full rounded-md border bg-transparent px-2 text-sm disabled:opacity-60";
 
 /** Traduce las opciones elegidas a la configuración de `start_session`. */
-export function buildConfig(mic: string, remote: string, consent: boolean): CaptureConfig {
+export function buildConfig(
+  mic: string,
+  remote: string,
+  consent: boolean,
+  transcribe: CaptureConfig["transcribe"] = { mic: true, remote: true },
+): CaptureConfig {
   const micTarget =
     mic === "none" ? null : { device_id: mic === "default" ? null : mic.replace(/^mic:/, "") };
   let remoteTarget: CaptureConfig["remote"] = null;
   if (remote === "system:default") remoteTarget = { kind: "system", device_id: null };
   else if (remote.startsWith("system:")) remoteTarget = { kind: "system", device_id: remote.slice(7) };
   else if (remote.startsWith("app:")) remoteTarget = { kind: "process", pid: Number(remote.slice(4)) };
-  return { mic: micTarget, remote: remoteTarget, consent };
+  return { mic: micTarget, remote: remoteTarget, consent, transcribe };
 }
 
 export function CapturePanel() {
-  const { status, demo, levels, lastError, sessionId } = useSessionStore();
+  const { status, demo, levels, lastError, sessionId, segments, transcription } = useSessionStore();
   const [devices, setDevices] = useState<AudioDevices | null>(null);
   const [apps, setApps] = useState<AudioApp[]>([]);
-  const { mic, remote, consent, setMic, setRemote, setConsent } = useCaptureForm();
+  const { mic, remote, consent, transcribeMic, transcribeRemote, setMic, setRemote, setConsent, setTranscribe } =
+    useCaptureForm();
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -72,7 +81,7 @@ export function CapturePanel() {
     }
   }
 
-  const config = buildConfig(mic, remote, consent);
+  const config = buildConfig(mic, remote, consent, { mic: transcribeMic, remote: transcribeRemote });
   const hasSource = config.mic !== null || config.remote !== null;
 
   return (
@@ -128,6 +137,32 @@ export function CapturePanel() {
           </p>
         )}
 
+        <fieldset className="grid gap-2" disabled={live}>
+          <legend className="text-sm font-medium">Transcribir en tiempo real</legend>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={transcribeMic}
+                onChange={(e) => setTranscribe({ transcribeMic: e.target.checked })}
+              />
+              Tu voz
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={transcribeRemote}
+                onChange={(e) => setTranscribe({ transcribeRemote: e.target.checked })}
+              />
+              La reunión
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Usa OpenAI (≈ 0,017 $ por minuto de voz y fuente). Solo se envían los tramos con voz; el modo demo
+            de Ajustes lo desactiva.
+          </p>
+        </fieldset>
+
         <div className="flex items-start gap-2">
           <input
             id="consent"
@@ -179,6 +214,14 @@ export function CapturePanel() {
             {config.mic && <LevelMeter label="Tu micrófono" level={levels.local_mic} />}
             {config.remote && <LevelMeter label="Audio de la reunión" level={levels.remote_audio} />}
           </div>
+        )}
+
+        {!demo && (live || segments.length > 0) && (
+          <section className="grid gap-3 border-t pt-4" aria-label="Transcripción">
+            <h3 className="text-sm font-medium">Transcripción</h3>
+            <TranscriptionStatusList statuses={transcription} />
+            <TranscriptView segments={segments} />
+          </section>
         )}
       </CardContent>
     </Card>

@@ -14,12 +14,22 @@ export interface TranscriptSegment {
   text: string;
 }
 
+/** Estado de la transcripción de una fuente. La captura sigue aunque la IA no esté disponible. */
+export type TranscriptionState = "disabled" | "connecting" | "connected" | "reconnecting" | "unavailable";
+
+export interface TranscriptionStatus {
+  source: AudioSourceKind;
+  state: TranscriptionState;
+  message: string | null;
+}
+
 export type AppEvent =
   | { type: "session_status"; payload: { status: SessionStatus; demo: boolean } }
   | { type: "transcript_partial"; payload: TranscriptSegment }
   | { type: "transcript_final"; payload: TranscriptSegment }
   | { type: "session_error"; payload: { code: string; message: string } }
-  | { type: "audio_level"; payload: AudioLevel };
+  | { type: "audio_level"; payload: AudioLevel }
+  | { type: "transcription_status"; payload: TranscriptionStatus };
 
 export type AppEventName = AppEvent["type"];
 
@@ -29,6 +39,7 @@ export const APP_EVENT_NAMES: readonly AppEventName[] = [
   "transcript_final",
   "session_error",
   "audio_level",
+  "transcription_status",
 ];
 
 export type EventEnvelope = {
@@ -89,4 +100,6 @@ export interface CaptureConfig {
   mic: { device_id: string | null } | null;
   remote: RemoteTarget | null;
   consent: boolean;
+  /** Qué fuentes se transcriben. */
+  transcribe: { mic: boolean; remote: boolean };
 }

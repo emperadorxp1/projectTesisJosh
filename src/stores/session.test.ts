@@ -102,3 +102,15 @@ describe("errors after recovery", () => {
     expect(s.lastError).toBeNull();
   });
 });
+
+describe("transcription status", () => {
+  it("keeps the latest state per source", () => {
+    let s = started();
+    s = applyEvent(s, env(2, { type: "transcription_status", payload: { source: "remote_audio", state: "connecting", message: null } }));
+    s = applyEvent(s, env(3, { type: "transcription_status", payload: { source: "remote_audio", state: "unavailable", message: "Sin red" } }));
+    s = applyEvent(s, env(4, { type: "transcription_status", payload: { source: "local_mic", state: "connected", message: null } }));
+    expect(s.transcription.remote_audio?.state).toBe("unavailable");
+    expect(s.transcription.remote_audio?.message).toBe("Sin red");
+    expect(s.transcription.local_mic?.state).toBe("connected");
+  });
+});

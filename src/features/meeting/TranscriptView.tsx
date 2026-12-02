@@ -10,12 +10,14 @@ function formatTime(ms: number) {
 }
 
 export function TranscriptView({ segments }: { segments: Segment[] }) {
-  if (segments.length === 0) {
+  // Orden por inicio del turno: los finales pueden llegar desordenados. Sin textos vacíos.
+  const visible = segments.filter((s) => s.text.trim() !== "").sort((a, b) => a.startMs - b.startMs);
+  if (visible.length === 0) {
     return <p className="text-sm text-muted-foreground">Todavía no hay transcripción.</p>;
   }
   return (
     <ol className="grid gap-2" aria-live="polite">
-      {segments.map((s) => (
+      {visible.map((s) => (
         <li key={s.id} className="flex items-start gap-3">
           <span className="w-10 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground">
             {formatTime(s.startMs)}

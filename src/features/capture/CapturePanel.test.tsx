@@ -43,14 +43,16 @@ describe("buildConfig", () => {
       mic: { device_id: null },
       remote: { kind: "system", device_id: null },
       consent: true,
+      transcribe: { mic: true, remote: true },
     });
-    expect(buildConfig("mic:{a}", "app:7672", false)).toEqual({
+    expect(buildConfig("mic:{a}", "app:7672", false, { mic: false, remote: true })).toEqual({
       mic: { device_id: "{a}" },
       remote: { kind: "process", pid: 7672 },
       consent: false,
+      transcribe: { mic: false, remote: true },
     });
     expect(buildConfig("none", "system:{out}", true).remote).toEqual({ kind: "system", device_id: "{out}" });
-    expect(buildConfig("none", "none", true)).toEqual({ mic: null, remote: null, consent: true });
+    expect(buildConfig("none", "none", true)).toMatchObject({ mic: null, remote: null, consent: true });
   });
 });
 
@@ -67,6 +69,7 @@ describe("CapturePanel", () => {
       mic: { device_id: null },
       remote: { kind: "process", pid: 7672 },
       consent: true,
+      transcribe: { mic: true, remote: true },
     });
   });
 
@@ -145,5 +148,67 @@ describe("selection persistence", () => {
     render(<CapturePanel />);
     expect(await screen.findByLabelText("Audio de la reunión")).toHaveValue("app:7672");
     expect(screen.getByLabelText(/Tengo permiso/)).toBeChecked();
+  });
+});
+
+describe("transcription", () => {
+  function tstatus(sequence: number, source: "local_mic" | "remote_audio", state: string, message: string | null = null) {
+    return {
+      schema_version: 1,
+      session_id: "s1",
+      sequence,
+      type: "transcription_status",
+      payload: { source, state, message },
+    } as EventEnvelope;
+  }
+  function segment(sequence: number, type: "transcript_partial" | "transcript_final", id: string, start: number, text: string) {
+    return {
+      schema_version: 1,
+      session_id: "s1",
+      sequence,
+      type,
+      payload: { segment_id: id, source: "remote_audio", start_ms: start, end_ms: start + 1000, text },
+    } as EventEnvelope;
+  }
+
+  it("lets the user choose which sources are transcribed", async () => {
+    render(<CapturePanel />);
+    await userEvent.click(await screen.findByLabelText("Tu voz"));
+    await userEvent.click(screen.getByLabelText(/Tengo permiso/));
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar captura" }));
+    expect(api.startSession).toHaveBeenCalledWith(
+      expect.objectContaining({ transcribe: { mic: false, remote: true } }),
+    );
+  });
+
+  it("shows status per source and the transcript ordered by turn start", async () => {
+    render(<CapturePanel />);
+    await screen.findByLabelText("Tu micrófono");
+    act(() => {
+      const apply = useSessionStore.getState().apply;
+      apply(status("running", 1));
+      apply(tstatus(2, "remote_audio", "connected"));
+      apply(tstatus(3, "local_mic", "disabled", "Modo demo activo"));
+      apply(segment(4, "transcript_partial", "b", 5000, "segunda en curso"));
+      apply(segment(5, "transcript_final", "a", 1000, "Primera frase."));
+      apply(segment(6, "transcript_final", "b", 5000, "Segunda frase."));
+    });
+    const list = screen.getByLabelText("Estado de la transcripción");
+    expect(list).toHaveTextContent("Transcribiendo");
+    expect(list).toHaveTextContent("Modo demo activo");
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    const transcript = items.filter((t) => t.includes("frase"));
+    expect(transcript).toHaveLength(2); // el parcial se reemplazó, sin duplicar
+    expect(transcript[0]).toContain("Primera frase.");
+    expect(transcript[1]).toContain("Segunda frase.");
+  });
+
+  it("flags the AI as unavailable in the global indicator", () => {
+    render(<CaptureIndicator />);
+    act(() => {
+      useSessionStore.getState().apply(status("running", 1));
+      useSessionStore.getState().apply(tstatus(2, "remote_audio", "unavailable", "Sin red"));
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("IA no disponible");
   });
 });
