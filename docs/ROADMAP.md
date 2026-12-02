@@ -41,17 +41,17 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Verificar en documentación oficial las versiones vigentes de `cpal`, `wasapi` (o bindings `windows`), `tokio` y del proveedor de transcripción. (crates: D-013 y D-014; OpenAI: D-008. `tokio` se revisa en la fase 1)
 - [x] Crear un binario/crate Rust mínimo de spike (p. ej. `spikes/audio-spike/`), fuera de la futura app.
 - [x] Enumerar dispositivos de entrada y salida. (probado con hardware real)
-- [ ] Capturar audio del sistema por WASAPI loopback y medir nivel RMS. (implementado: `capture --source loopback`; falta validación real)
+- [x] Capturar audio del sistema por WASAPI loopback y medir nivel RMS. — Validado 2026-12-02: 40 s reales (G733, 44,1 kHz, 8 canales), 0 descartes, RMS máx -21 dBFS.
 - [ ] Capturar micrófono con CPAL de forma independiente y medir nivel RMS. (implementado: `capture --source mic`; falta validación real)
 - [x] Documentar formato PCM obtenido (sample rate, canales, formato) y la conversión necesaria para el proveedor. (dispositivos en D-007; OpenAI pide PCM16 mono a 24 kHz: mezcla a mono y remuestreo implementados, D-014)
 - [ ] Comprobar si la captura por proceso (Zoom) es viable en el build de Windows disponible. (implementado: `capture --pid`; falta probar con Zoom)
-- [ ] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). (implementado: `key set/status/delete` con `keyring`; acceso al Administrador de credenciales comprobado; falta guardar la clave real)
-- [ ] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. (adaptador OpenAI implementado; conexión, TLS y eventos de error verificados contra OpenAI con una clave falsa; falta probar con clave real)
+- [x] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). — Clave real guardada por el usuario; entrada `openai-api-key.meeting-copilot` en el Administrador de credenciales.
+- [x] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. — Validado con clave real sobre loopback: parciales palabra a palabra, finales ~1 s tras fin de turno. Hallazgo: con habla continua los turnos se cortan a mitad de frase (máx. 15 s / pausas cortas); ajustar en fase 2.
 - [x] Datos sintéticos para cuando falte hardware. (generador de tono en código, `synthetic` + test de integración; sin archivos en `tests/fixtures/`)
 
 ### Criterios de cierre
 - [ ] Captura autorizada de audio real (loopback y micrófono) demostrada.
-- [ ] Transcripción de ese audio demostrada.
+- [ ] Transcripción de ese audio demostrada. — Loopback OK (2026-12-02); falta micrófono.
 - [ ] Limitaciones y hallazgos registrados en DECISIONS.md (incluido si la captura por proceso es viable).
 
 ### QA
