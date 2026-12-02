@@ -33,6 +33,8 @@ pub struct SessionOptions {
     pub silence_hold_ms: u64,
     /// Cada cuánto se registra en el log el estado de las colas (evidencia para sesiones largas).
     pub stats_interval: Duration,
+    /// Fallos de una fuente separados menos que esto cuentan como el mismo episodio.
+    pub flap_window: Duration,
     pub queue_capacity: usize,
 }
 
@@ -49,6 +51,7 @@ impl Default for SessionOptions {
             silence_threshold_dbfs: -50.0,
             silence_hold_ms: 800,
             stats_interval: Duration::from_secs(60),
+            flap_window: Duration::from_secs(30),
             queue_capacity: QUEUE_CAPACITY,
         }
     }
@@ -103,6 +106,7 @@ impl CaptureSession {
             opts,
             control: control.clone(),
             started,
+            aborted: false,
         };
         let thread = std::thread::Builder::new()
             .name("capture-session".into())
@@ -150,6 +154,13 @@ fn status(status: SessionStatus) -> AppEvent {
     }
 }
 
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
+}
+
 fn source_label(kind: AudioSourceKind) -> &'static str {
     match kind {
         AudioSourceKind::LocalMic => "el micrófono",
@@ -170,6 +181,8 @@ struct Source {
     format: Option<StreamFormat>,
     default_id: Option<String>,
     reconnect: Option<Reconnect>,
+    failure_streak: usize,
+    last_failure: Option<Instant>,
     // Contadores (acumulan entre reaperturas).
     dropped_before: u64,
     seen_dropped: u64,
@@ -198,6 +211,8 @@ impl Source {
             format: None,
             default_id: None,
             reconnect: None,
+            failure_streak: 0,
+            last_failure: None,
             dropped_before: 0,
             seen_dropped: 0,
             seen_discontinuities: 0,
@@ -321,6 +336,8 @@ struct Worker {
     opts: SessionOptions,
     control: Arc<Control>,
     started: Instant,
+    /// Fallo irrecuperable detectado: detener la sesión.
+    aborted: bool,
 }
 
 enum Flow {
@@ -373,6 +390,9 @@ impl Worker {
             if last_poll.elapsed() >= self.opts.default_poll {
                 last_poll = Instant::now();
                 self.check_default_devices();
+            }
+            if self.aborted {
+                break;
             }
             if last_level.elapsed() >= self.opts.level_interval {
                 let window_ms = last_level.elapsed().as_millis() as u64;
@@ -432,29 +452,45 @@ impl Worker {
         Flow::Continue
     }
 
+    /// Empieza (o continúa) la reconexión de una fuente. Los fallos repetidos dentro de
+    /// `flap_window` acumulan intentos: un dispositivo inestable acaba deteniendo la sesión.
     fn begin_reconnect(&mut self, i: usize, reason: &str, now: Instant) {
         let s = &mut self.sources[i];
         tracing::warn!(source = ?s.kind, "dispositivo perdido: {reason}");
-        let delay = self
-            .opts
-            .reconnect_backoff
-            .first()
-            .copied()
-            .unwrap_or_default();
-        s.reconnect = Some(Reconnect {
-            attempt: 0,
-            next_at: now + delay,
-        });
-        self.publisher.publish(AppEvent::SessionError {
-            code: "device_lost".into(),
-            message: format!(
-                "Se perdió {}: {reason}. Reintentando…",
-                source_label(s.kind)
-            ),
-        });
-        self.publisher.publish(status(SessionStatus::Reconnecting));
+        let recent = s
+            .last_failure
+            .is_some_and(|t| now.duration_since(t) < self.opts.flap_window);
+        s.failure_streak = if recent { s.failure_streak + 1 } else { 1 };
+        s.last_failure = Some(now);
+        let attempt = s.failure_streak - 1;
+        match self.opts.reconnect_backoff.get(attempt) {
+            Some(delay) => {
+                s.reconnect = Some(Reconnect {
+                    attempt,
+                    next_at: now + *delay,
+                });
+                self.publisher.publish(AppEvent::SessionError {
+                    code: "device_lost".into(),
+                    message: format!(
+                        "Se perdió {}: {reason}. Reintentando…",
+                        source_label(s.kind)
+                    ),
+                });
+                self.publisher.publish(status(SessionStatus::Reconnecting));
+            }
+            None => {
+                tracing::error!(source = ?s.kind, "dispositivo inestable: se detiene la captura");
+                self.publisher.publish(AppEvent::SessionError {
+                    code: "device_lost".into(),
+                    message: format!(
+                        "{} falla repetidamente ({reason}). La captura se ha detenido.",
+                        capitalize(source_label(s.kind))
+                    ),
+                });
+                self.aborted = true;
+            }
+        }
     }
-
     fn try_reconnect(&mut self, i: usize, now: Instant) -> Flow {
         let due = self.sources[i]
             .reconnect
@@ -811,6 +847,33 @@ mod tests {
         assert_eq!(sink.errors(), 2, "aviso de pérdida + aviso de parada");
         // 1 apertura inicial + 3 reintentos.
         assert_eq!(backend.shared.opens.load(Ordering::SeqCst), 4);
+        session.stop();
+    }
+
+    #[test]
+    fn flapping_device_stops_instead_of_looping() {
+        // Caso real (fase 2): el micrófono se "recupera" y vuelve a fallar enseguida.
+        let (backend, sink, frames) = (
+            Arc::new(FakeBackend::new()),
+            Arc::new(MemorySink::default()),
+            Frames::default(),
+        );
+        let session = start(
+            &backend,
+            &sink,
+            &frames,
+            vec![SourceSpec::Mic { device_id: None }],
+        )
+        .unwrap();
+        backend.shared.flaky.store(true, Ordering::SeqCst);
+        assert!(
+            wait_until(|| session.is_finished()),
+            "debe detenerse, no reconectar en bucle"
+        );
+        assert_eq!(backend.shared.active.load(Ordering::SeqCst), 0);
+        // 1 apertura inicial + 3 recuperaciones (una por cada espera de `fast()`), y nada más.
+        assert_eq!(backend.shared.opens.load(Ordering::SeqCst), 4);
+        assert_eq!(sink.statuses().last(), Some(&SessionStatus::Stopped));
         session.stop();
     }
 

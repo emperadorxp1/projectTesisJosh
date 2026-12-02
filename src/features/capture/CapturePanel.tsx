@@ -175,7 +175,7 @@ export function CapturePanel() {
           </p>
         )}
 
-        {live && (
+        {live && status !== "paused" && (
           <div className="grid gap-4">
             {config.mic && <LevelMeter label="Tu micrófono" level={levels.local_mic} />}
             {config.remote && <LevelMeter label="Audio de la reunión" level={levels.remote_audio} />}

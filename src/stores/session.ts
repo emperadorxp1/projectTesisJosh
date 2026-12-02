@@ -58,7 +58,13 @@ export function applyEvent(state: SessionState, env: EventEnvelope): SessionStat
 
   switch (env.type) {
     case "session_status":
-      return { ...next, status: env.payload.status, demo: env.payload.demo };
+      return {
+        ...next,
+        status: env.payload.status,
+        demo: env.payload.demo,
+        // Al volver a "running" (p. ej. tras reconectar) el aviso anterior ya no aplica.
+        lastError: env.payload.status === "running" ? null : next.lastError,
+      };
     case "audio_level":
       return { ...next, levels: { ...next.levels, [env.payload.source]: env.payload } };
     case "session_error":

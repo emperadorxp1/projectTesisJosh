@@ -21,6 +21,8 @@ pub struct FakeShared {
     pub fail_next_opens: AtomicUsize,
     /// Al incrementarla, fallan todas las capturas abiertas antes (las nuevas no).
     pub break_epoch: AtomicUsize,
+    /// Todas las capturas, también las nuevas, fallan en cuanto se consultan (dispositivo inestable).
+    pub flaky: AtomicBool,
     pub default_input: Mutex<Option<String>>,
     pub default_output: Mutex<Option<String>>,
 }
@@ -140,8 +142,9 @@ impl ActiveCapture for FakeCapture {
     }
 
     fn failure(&self) -> Option<String> {
-        (self.shared.break_epoch.load(Ordering::SeqCst) > self.epoch)
-            .then(|| "desconectado".to_string())
+        let broken = self.shared.break_epoch.load(Ordering::SeqCst) > self.epoch
+            || self.shared.flaky.load(Ordering::SeqCst);
+        broken.then(|| "desconectado".to_string())
     }
 
     fn stop(self: Box<Self>) {}

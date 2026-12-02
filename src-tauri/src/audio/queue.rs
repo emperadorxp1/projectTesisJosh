@@ -45,7 +45,23 @@ pub fn sample_queue(capacity: usize) -> (SampleProducer, SampleConsumer) {
     )
 }
 
+/// Permite marcar discontinuidades desde otro callback (p. ej. el de errores de cpal).
+#[derive(Clone)]
+pub struct DiscontinuityMarker(Arc<QueueStats>);
+
+impl DiscontinuityMarker {
+    pub fn mark(&self) {
+        self.0
+            .device_discontinuities
+            .fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 impl SampleProducer {
+    pub fn discontinuity_marker(&self) -> DiscontinuityMarker {
+        DiscontinuityMarker(self.stats.clone())
+    }
+
     /// Inserta todas las muestras que quepan; el resto se descarta.
     /// Apto para llamarse desde un callback de audio.
     pub fn push_slice(&mut self, samples: &[f32]) {
@@ -143,6 +159,15 @@ mod tests {
         c.drain_into(&mut out);
         assert_eq!(out.len(), 16);
         assert_eq!(c.dropped(), 10_000 - 16);
+    }
+
+    #[test]
+    fn marker_counts_discontinuities() {
+        let (p, c) = sample_queue(4);
+        let m = p.discontinuity_marker();
+        m.clone().mark();
+        m.mark();
+        assert_eq!(c.device_discontinuities(), 2);
     }
 
     #[test]

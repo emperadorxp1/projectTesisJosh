@@ -91,3 +91,14 @@ describe("audio levels", () => {
     expect(s.levels.remote_audio?.rms_dbfs).toBe(-20);
   });
 });
+
+describe("errors after recovery", () => {
+  it("clears the previous error when the session is running again", () => {
+    let s = started();
+    s = applyEvent(s, env(2, { type: "session_error", payload: { code: "device_lost", message: "Se perdió el micrófono" } }));
+    s = applyEvent(s, env(3, { type: "session_status", payload: { status: "reconnecting", demo: false } }));
+    expect(s.lastError).toBe("Se perdió el micrófono");
+    s = applyEvent(s, env(4, { type: "session_status", payload: { status: "running", demo: false } }));
+    expect(s.lastError).toBeNull();
+  });
+});

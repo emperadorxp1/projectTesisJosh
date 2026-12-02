@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{DeviceId, FromSample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{DeviceId, ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
 
 use crate::audio::queue::SampleProducer;
 use crate::domain::audio::StreamFormat;
@@ -158,6 +158,7 @@ where
     // Preasignado para ~1 s: el callback no reserva memoria en condiciones normales.
     let mut scratch: Vec<f32> =
         Vec::with_capacity(config.sample_rate as usize * config.channels as usize);
+    let marker = producer.discontinuity_marker();
     device
         .build_input_stream(
             *config,
@@ -166,9 +167,16 @@ where
                 scratch.extend(data.iter().map(|&s| s.to_sample::<f32>()));
                 producer.push_slice(&scratch);
             },
-            move |err| {
-                if let Ok(mut f) = failure.lock() {
-                    *f = Some(format!("el micrófono dejó de responder ({err})"));
+            move |err: cpal::Error| match err.kind() {
+                // En WASAPI, `Xrun` es el flag de discontinuidad del dispositivo: se pierde un
+                // trozo de audio pero el stream sigue vivo. No es una desconexión.
+                ErrorKind::Xrun => marker.mark(),
+                // El stream se redirigió solo y sigue activo.
+                ErrorKind::DeviceChanged => {}
+                _ => {
+                    if let Ok(mut f) = failure.lock() {
+                        *f = Some(format!("el micrófono dejó de responder ({err})"));
+                    }
                 }
             },
             None,
