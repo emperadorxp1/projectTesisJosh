@@ -38,7 +38,7 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Decisión:** no publicar automáticamente en Zoom ni sintetizar voz. Transcripciones y documentos son datos no confiables: no ejecutar instrucciones contenidas en ellos.
 **Consecuencias:** ninguna acción externa automática en el MVP.
 
-## D-006 — Repositorio en GitLab y CI con GitLab CI · 2026-12-02 · Estado: Aceptada (CI sin ejecutar)
+## D-006 — Repositorio en GitLab y CI con GitLab CI · 2026-12-02 · Estado: Sustituida por D-018
 **Contexto:** el plan original proponía GitHub Actions, pero el flujo de trabajo del usuario usa GitLab (MR desde GitLab).
 **Decisión:** usar GitLab CI (`.gitlab-ci.yml`). Frontend en imagen `node:24` (Linux); Rust en el runner Windows alojado `saas-windows-medium-amd64` (beta, plan Free, PowerShell, Windows Server 2022, sin Rust preinstalado: se instala con rustup en el job). Verificado en la documentación oficial de GitLab el 2026-12-02. El empaquetado (`tauri build`) se añadirá a CI cuando haga falta distribuir (fase 9).
 **Consecuencias:** SPEC §3 y §4 actualizados a GitLab CI.
@@ -110,3 +110,8 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - El VAD del cliente (umbral 0,01 RMS ≈ -40 dBFS, cierre a los 700 ms, máximo 15 s) parte frases en pausas breves y corta el habla continua a los 15 s. Los turnos muy cortos pierden contexto ("Hot Wheels" → "Both wheels").
 **Decisión:** mantener el diseño (VAD en cliente + commit manual). En la fase 2: ajustar el cierre de turno, unir turnos cortos consecutivos o dar contexto previo, y ofrecer en la UI un selector de app con el PID raíz resuelto automáticamente.
 **Consecuencias:** criterios de captura y transcripción de la fase 0 cumplidos. Las tareas de ajuste pasan a la fase 2.
+
+## D-018 — Repositorio en GitHub y CI con GitHub Actions · 2026-12-02 · Estado: Aceptada
+**Contexto:** el usuario creó el repositorio en GitHub (`emperadorxp1/projectTesisJosh`) y decidió usar GitHub en lugar de GitLab. Sustituye a D-006.
+**Decisión:** CI en GitHub Actions (`.github/workflows/ci.yml`), en push a `main` y `fase-*` y en pull requests. Job `frontend` en `ubuntu-latest` (Node 24: lint, typecheck, test). Job `rust-windows` en `windows-latest` (Windows Server 2025, Rust 1.100 preinstalado): fmt, clippy y tests de `src-tauri` y del spike, con caché `Swatinem/rust-cache@v2`. Acciones `checkout@v7` y `setup-node@v7`, verificadas el 2026-12-02. `main` parte del commit inicial de la documentación; cada fase se integra por pull request.
+**Consecuencias:** se elimina `.gitlab-ci.yml`. AGENTS.md, SPEC §3/§4, ROADMAP y close-phase hablan de GitHub y pull requests. El `tauri build` en CI se añade en la fase 9 (distribución).

@@ -87,7 +87,7 @@ Separar dominio, aplicación, adaptadores e interfaz. Rust controla las sesiones
 | Errores / logging | `thiserror`, `anyhow` en bordes, `tracing` con redacción |
 | Atajos | `tauri-plugin-global-shortcut` |
 | Tests | Cargo test, Vitest, Testing Library; pruebas manuales con dispositivos reales |
-| CI | GitLab CI (el repositorio se aloja en GitLab), runner Windows para empaquetado (modificado por D-006; original: GitHub Actions) |
+| CI | GitHub Actions: frontend en `ubuntu-latest`, Rust en `windows-latest` (D-018; es lo que proponía el plan original, que D-006 había cambiado a GitLab CI) |
 
 Las librerías son propuestas, no dependencias ya verificadas. Antes de fijar versiones, comprobar compatibilidad, licencias, mantenimiento y documentación oficial. No fijar nombres de modelos ni formatos de eventos API sin comprobarlos; usar configuración y adaptadores.
 
@@ -138,7 +138,7 @@ meeting-copilot/                  # raíz del repo (carpeta actual)
 │   ├── Cargo.toml
 │   └── tauri.conf.json
 ├── tests/fixtures/               # audio sintético o autorizado
-├── .gitlab-ci.yml
+├── .github/workflows/ci.yml
 ├── .env.example                  # sin secretos reales
 ├── .gitignore
 └── README.md

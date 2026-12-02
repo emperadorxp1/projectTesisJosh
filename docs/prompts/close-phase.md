@@ -10,7 +10,7 @@
    - `docs/DECISIONS.md`: registra decisiones, limitaciones y mediciones de la fase.
    - `docs/PROGRESS.md`: fase activa → ninguna; siguiente paso → próxima fase; pendiente de validación real actualizado.
    - `AGENTS.md`: actualiza la sección de comandos si cambiaron.
-7. **Git.** Commit de una línea (`[DOC] roadmap: cierre fase N` o similar) y push de la rama de la fase. No crees merge request: lo hace el usuario en GitLab.
+7. **Git.** Commit de una línea (`[DOC] roadmap: cierre fase N` o similar) y push de la rama de la fase. No crees pull request: lo hace el usuario en GitHub.
 8. **Informe final** con este formato:
 
 ```

@@ -13,7 +13,7 @@
 
 - **Fecha:** 2026-12-02
 - **Hecho:**
-  - Fase 1 implementada (ver ROADMAP): capas Rust, ajustes SQLite, credenciales en keyring, eventos versionados, sesión demo, UI con Tailwind/shadcn/Zustand, ESLint/Vitest, `.gitlab-ci.yml`.
+  - Fase 1 implementada (ver ROADMAP): capas Rust, ajustes SQLite, credenciales en keyring, eventos versionados, sesión demo, UI con Tailwind/shadcn/Zustand, ESLint/Vitest, CI en GitHub Actions (D-018).
   - Fase 0 validada con audio real y cerrada. Clave de OpenAI guardada por el usuario en el Administrador de credenciales (`openai-api-key.meeting-copilot`).
 - **Comandos ejecutados / resultados:**
   - Spike: `cargo fmt --check` OK · `cargo clippy --all-targets -D warnings` OK · `cargo test` → 37 OK, 1 ignorado.
@@ -23,14 +23,14 @@
 ## Siguiente paso
 
 1. Usuario: `npm run tauri dev` y probar a mano Demo (iniciar/detener) y Ajustes (persisten tras reiniciar; guardar/borrar clave).
-2. Crear el remoto en GitLab, push de las ramas y comprobar que la pipeline pasa.
+2. Comprobar que la CI de GitHub Actions pasa en `fase-1-base`.
 3. `/close-phase` de la fase 1 y empezar la fase 2 (audio), incorporando los ajustes de D-017 (cierre de turno, unir turnos cortos, selector de app por PID raíz).
 
 ## Bloqueos
 
-- Remoto GitLab sin crear (necesario para validar la CI y para hacer push).
+- Ninguno.
 
 ## Pendiente de validación real
 
 - Captura por proceso con Zoom y aislamiento con varias apps sonando a la vez (D-017).
-- Fase 1: UI a mano en `tauri dev`; guardado de clave desde la UI; pipeline GitLab CI.
+- Fase 1: UI a mano en `tauri dev`; guardado de clave desde la UI; primera ejecución de GitHub Actions.

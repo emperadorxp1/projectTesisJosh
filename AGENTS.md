@@ -64,7 +64,7 @@ npm run tauri build
 - Una rama por fase: `fase-N-nombre-corto` (p. ej. `fase-0-spike-audio`). No trabajes directamente en `main`.
 - Commits de **una sola línea**: `[TAG] modulo: descripción breve` (TAG: `ADD`, `FIX`, `UPD`, `REF`, `DOC`, `TEST`…). Ejemplo: `[ADD] audio: captura WASAPI loopback con nivel RMS`.
 - Sin cuerpo en el commit y sin mencionar al agente (nada de `Co-Authored-By`, "Generated with…" ni similares).
-- El repositorio está en GitLab. Solo crea la rama y haz push; los merge requests y merges los hace el usuario.
+- El repositorio está en GitHub (`emperadorxp1/projectTesisJosh`, D-018). Solo crea la rama y haz push; los pull requests y merges los hace el usuario.
 - Nunca subas archivos con secretos (`.env`, credenciales).
 
 ## Definición de "hecho" (por fase)

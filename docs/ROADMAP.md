@@ -80,7 +80,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] `SecretStore` sobre el almacén del SO (`keyring` o equivalente) y comando `set_provider_secret`. — También `has_`/`delete_provider_secret`; nunca se devuelve la clave.
 - [x] Capacidades Tauri mínimas por ventana. — Solo `core:default`; CSP restrictivo.
 - [x] Scripts npm: `lint`, `typecheck`, `test`. Actualizar la sección de comandos de AGENTS.md.
-- [x] `.gitlab-ci.yml` con fmt, clippy, tests Rust, lint/typecheck/test frontend y build en runner Windows. — Escrito (runner `saas-windows-medium-amd64`, beta); el empaquetado (`tauri build`) queda fuera de CI por ahora. **Sin ejecutar:** no hay remoto aún.
+- [x] ~~`.gitlab-ci.yml`~~ CI con fmt, clippy, tests Rust y lint/typecheck/test frontend en runner Windows. — **Modificado por D-018:** GitHub Actions (`.github/workflows/ci.yml`); el empaquetado (`tauri build`) queda fuera de CI hasta la fase 9.
 - [x] Modo demo con fixtures, sin servicios de pago. — Sesión demo con guion de reunión simulado.
 
 ### Criterios de cierre
