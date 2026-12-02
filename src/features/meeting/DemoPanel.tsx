@@ -13,11 +13,16 @@ const STATUS_LABEL = {
   idle: "Inactiva",
   starting: "Iniciando",
   running: "En curso",
+  paused: "En pausa",
+  reconnecting: "Reconectando",
   stopped: "Detenida",
 } as const;
 
 export function DemoPanel() {
-  const { status, segments, lastError, sessionId } = useSessionStore();
+  const { status: rawStatus, demo, segments: rawSegments, lastError, sessionId } = useSessionStore();
+  // El store es compartido con la captura real: aquí solo se muestra la sesión de demo.
+  const status = demo ? rawStatus : "idle";
+  const segments = demo ? rawSegments : [];
   const [error, setError] = useState<AppError | null>(null);
   const running = status === "starting" || status === "running";
 
@@ -59,13 +64,13 @@ export function DemoPanel() {
             Detener
           </Button>
         </div>
-        {(error || lastError) && (
+        {(error || (demo && lastError)) && (
           <p role="alert" className="text-sm text-destructive">
             {error?.message ?? lastError}
           </p>
         )}
         <TranscriptView segments={segments} />
-        {sessionId && (
+        {demo && sessionId && (
           <p className="font-mono text-xs text-muted-foreground">sesión {sessionId.slice(0, 8)}</p>
         )}
       </CardContent>

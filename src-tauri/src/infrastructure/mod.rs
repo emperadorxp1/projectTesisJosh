@@ -1,5 +1,6 @@
 //! Adaptadores: implementan los puertos del dominio con tecnologías concretas.
 
+pub mod audio;
 pub mod demo;
 pub mod persistence;
 pub mod secrets;

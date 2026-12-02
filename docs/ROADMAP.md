@@ -17,7 +17,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 |---|---|---|
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
-| 2 | Audio | pendiente |
+| 2 | Audio | completada (D-020) |
 | 3 | Transcripción | pendiente |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
@@ -92,28 +92,29 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 2 — Audio · Estado: pendiente
+## Fase 2 — Audio · Estado: completada (validaciones de hardware diferidas, D-020)
 
 **Objetivo:** motor de audio robusto con fuentes separadas.
 **Spec relacionada:** SPEC §5.1, §9.
 
 ### Tareas
-- [ ] `list_audio_devices` y selección de dispositivos; medidor de nivel (`audio_level`) con frecuencia limitada.
-- [ ] Adaptador WASAPI loopback (`remote_audio`) y adaptador CPAL (`local_mic`), con timestamps y secuencias.
-- [ ] Ring buffer / cola acotada no bloqueante entre callback y workers; nada de red, disco ni trabajo pesado en el callback.
-- [ ] Política explícita de descarte ante saturación y registro de discontinuidades.
-- [ ] Detección de silencio; conversión de formato (`rubato`, mono).
-- [ ] Cancelación cooperativa; liberar dispositivos al parar; reconexión controlada ante cambio de hardware.
-- [ ] Captura por proceso de Zoom si el spike la validó; si no, fallback a dispositivo completo con aviso y consentimiento.
-- [ ] `start_session`, `stop_session`, `set_capture_paused`; indicador visible de captura y consentimiento explícito.
-- [ ] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares.
+- [x] `list_audio_devices` y selección de dispositivos; medidor de nivel (`audio_level`) con frecuencia limitada. — Ids estables de endpoint; `audio_level` cada 100 ms por fuente. Enumeración validada con el hardware real (test `system_audio`, ignorado por defecto).
+- [x] Adaptador WASAPI loopback (`remote_audio`) y adaptador CPAL (`local_mic`), con timestamps y secuencias. — Secuencia sin huecos y `start_ms` probados con el backend simulado. Validado desde la app: QuadCast, micro del G733, loopback del G733 (44,1 kHz, 8 canales), 0 descartes. Un `Xrun` de cpal (al silenciar el QuadCast) se trata como discontinuidad, no como desconexión.
+- [x] Ring buffer / cola acotada no bloqueante entre callback y workers; nada de red, disco ni trabajo pesado en el callback. — `rtrb` SPSC con `read_chunk`; el callback solo convierte y empuja.
+- [x] Política explícita de descarte ante saturación y registro de discontinuidades. — Descarta las muestras nuevas, las cuenta y marca `discontinuity`; probado con saturación forzada.
+- [x] Detección de silencio; conversión de formato (`rubato`, mono). — Mezcla a mono en el pipeline; `rubato` sinc probado (nivel en banda y antialiasing), se conecta en la fase 3 (D-019).
+- [ ] Cancelación cooperativa; liberar dispositivos al parar; reconexión controlada ante cambio de hardware. — Parada, pausa y cierre de la app validados con hardware real (los dispositivos se liberan). Reconexión probada con mocks (reintentos limitados, fallos repetidos → parada segura, cambio de predeterminado); **falta desconectar físicamente un dispositivo**.
+- [x] Captura por proceso de Zoom si el spike la validó; si no, fallback a dispositivo completo con aviso y consentimiento. — Zoom aparece en el selector y se captura solo su audio (PID raíz 27240) junto al QuadCast.
+- [x] `start_session`, `stop_session`, `set_capture_paused`; indicador visible de captura y consentimiento explícito. — Sin consentimiento no se abre nada; una sesión a la vez; indicador rojo global con botón Detener.
+- [x] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares. — Se muestra al elegir una salida completa.
 
 ### Criterios de cierre
-- [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas.
-- [ ] Recursos liberados al parar (verificado).
+- [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas. — Evidencia parcial (2026-12-02): 4 min con Zoom + QuadCast, cola máxima 0,4 %, 0 descartes, memoria plana (~50,6 MB). **Diferida (D-020): el usuario la hará al preparar la sustentación.**
+- [x] Recursos liberados al parar (verificado). — El log confirma `dispositivos liberados` al detener, al pausar y al cerrar la app (también con una captura activa).
 
 ### QA
-- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación.
+- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación. — Tests unitarios OK (cola, sesión, controlador; 63 Rust + 26 frontend). USB real OK (G733, QuadCast). Cambio físico de dispositivo diferido (D-020); Bluetooth no disponible.
+- [x] Revisión de seguridad: permisos Tauri solo `core:default`; logs sin audio, contenido ni claves (solo métricas de cola); en el repo solo hay claves ficticias de tests; no se guarda audio.
 
 ---
 

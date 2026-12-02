@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import type { AppError, AppInfo, Settings } from "./types";
+import type { AppError, AppInfo, AudioApp, AudioDevices, CaptureConfig, Settings } from "./types";
 
 export type ProviderId = "openai";
 
@@ -37,4 +37,10 @@ export const commands = {
     call<boolean>("delete_provider_secret", { providerId }),
   startDemo: () => call<string>("start_demo"),
   stopDemo: () => call<void>("stop_demo"),
+  listAudioDevices: () => call<AudioDevices>("list_audio_devices"),
+  listAudioApps: () => call<AudioApp[]>("list_audio_apps"),
+  startSession: (config: CaptureConfig) => call<string>("start_session", { config }),
+  stopSession: (sessionId: string) => call<void>("stop_session", { sessionId }),
+  setCapturePaused: (sessionId: string, paused: boolean) =>
+    call<void>("set_capture_paused", { sessionId, paused }),
 };

@@ -20,7 +20,24 @@ pub enum AudioSourceKind {
 pub enum SessionStatus {
     Starting,
     Running,
+    /// Captura en pausa: dispositivos liberados.
+    Paused,
+    /// Un dispositivo falló o cambió; reintentando.
+    Reconnecting,
     Stopped,
+}
+
+/// Nivel de una fuente (máx. ~10 por segundo y fuente, SPEC §6). Nunca lleva audio.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AudioLevel {
+    pub source: AudioSourceKind,
+    pub rms_dbfs: f32,
+    pub peak_dbfs: f32,
+    pub silent: bool,
+    /// Ocupación máxima de la cola en la ventana (0–1). Debe mantenerse baja.
+    pub queue_fill: f32,
+    /// Muestras descartadas por saturación desde el inicio de la sesión.
+    pub dropped_samples: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -39,6 +56,7 @@ pub enum AppEvent {
     TranscriptPartial(TranscriptSegment),
     TranscriptFinal(TranscriptSegment),
     SessionError { code: String, message: String },
+    AudioLevel(AudioLevel),
 }
 
 impl AppEvent {
@@ -49,6 +67,7 @@ impl AppEvent {
             AppEvent::TranscriptPartial(_) => "transcript_partial",
             AppEvent::TranscriptFinal(_) => "transcript_final",
             AppEvent::SessionError { .. } => "session_error",
+            AppEvent::AudioLevel(_) => "audio_level",
         }
     }
 }
