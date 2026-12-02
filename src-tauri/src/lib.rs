@@ -4,6 +4,7 @@
 //! `infrastructure` (adaptadores) → `commands` (frontera IPC con React).
 
 pub mod application;
+pub mod audio;
 pub mod commands;
 pub mod domain;
 pub mod error;

@@ -1,9 +1,12 @@
 //! Puertos del dominio: interfaces que implementan los adaptadores de `infrastructure`.
 //!
-//! Solo se definen los que ya tienen uso o una forma validada en el spike (D-016).
-//! `AudioSource`, `QuestionClassifier`, `AnswerGenerator` y `ScriptAligner` se añadirán
+//! Solo se definen los que ya tienen uso o una forma validada (D-016).
+//! `AudioSource` se materializa como `AudioBackend` + `ActiveCapture` (fase 2).
+//! `QuestionClassifier`, `AnswerGenerator` y `ScriptAligner` se añadirán
 //! en sus fases.
 
+use crate::audio::queue::SampleProducer;
+use crate::domain::audio::{AudioApp, AudioDevices, AudioFrame, SourceSpec, StreamFormat};
 use crate::domain::events::{AudioSourceKind, EventEnvelope};
 use crate::error::AppResult;
 
@@ -69,4 +72,31 @@ pub trait Transcriber: Send {
     fn poll_events(&mut self) -> Vec<TranscriberEvent>;
     /// Cierra el turno en curso al terminar la captura.
     fn finish(&mut self) {}
+}
+
+/// Backend de audio del sistema (WASAPI + cpal en Windows; un doble en los tests).
+pub trait AudioBackend: Send + Sync {
+    fn list_devices(&self) -> AppResult<AudioDevices>;
+    fn list_apps(&self) -> AppResult<Vec<AudioApp>>;
+    /// Id del dispositivo predeterminado de entrada (`input = true`) o salida.
+    fn default_device_id(&self, input: bool) -> AppResult<Option<String>>;
+    /// Abre una fuente y empieza a empujar muestras entrelazadas f32 a `producer`.
+    fn open(
+        &self,
+        spec: &SourceSpec,
+        producer: SampleProducer,
+    ) -> AppResult<Box<dyn ActiveCapture>>;
+}
+
+/// Captura en curso. Al soltarla o pararla, el dispositivo queda liberado.
+pub trait ActiveCapture: Send {
+    fn format(&self) -> &StreamFormat;
+    /// Motivo si el dispositivo falló (desconectado, invalidado…).
+    fn failure(&self) -> Option<String>;
+    fn stop(self: Box<Self>);
+}
+
+/// Destino de los bloques de audio ya convertidos (la transcripción, en la fase 3).
+pub trait FrameSink: Send {
+    fn push(&mut self, frame: AudioFrame);
 }
