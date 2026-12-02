@@ -100,3 +100,13 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Contexto:** ROADMAP fase 1 pedía definir siete puertos (`AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository`, `SecretStore`). AGENTS.md prohíbe abstracciones sin uso.
 **Decisión:** en la fase 1 solo existen `SecretStore` (keyring + memoria), `EventSink` (Tauri + memoria en tests) y `Transcriber` (forma validada en el spike; adaptador `DemoTranscriber`). `AudioSource` llega en la fase 2, `SessionRepository` cuando se persistan sesiones, `QuestionClassifier`/`AnswerGenerator` en las fases 5–6 y `ScriptAligner` en la fase 4. Los ajustes usan `SettingsStore` concreto sobre SQLite.
 **Consecuencias:** ROADMAP fase 1 marcado como modificado. Cada fase define su puerto junto con su primer adaptador real y su doble de prueba.
+
+## D-017 — Hallazgos de la validación real de la fase 0 · 2026-12-02 · Estado: Aceptada
+**Contexto:** pruebas reales con clave de OpenAI en Windows 11 build 26200 (auriculares Logitech G733, micrófono HyperX QuadCast).
+**Hallazgos:**
+- Loopback del dispositivo (40 s), micrófono (20 s) y loopback por proceso (Chrome, 30 s): 0 muestras descartadas, reloj y audio alineados.
+- La captura por proceso (`new_application_loopback_client`, árbol incluido) es **viable** en este build. Hay que pasar el PID raíz de la app (en Chrome, el padre del proceso `AudioService`). Falta probar con Zoom y el aislamiento con otras apps sonando a la vez.
+- `gpt-live-transcribe` en español: parciales palabra a palabra; finales 0,7–1,1 s tras el fin de turno.
+- El VAD del cliente (umbral 0,01 RMS ≈ -40 dBFS, cierre a los 700 ms, máximo 15 s) parte frases en pausas breves y corta el habla continua a los 15 s. Los turnos muy cortos pierden contexto ("Hot Wheels" → "Both wheels").
+**Decisión:** mantener el diseño (VAD en cliente + commit manual). En la fase 2: ajustar el cierre de turno, unir turnos cortos consecutivos o dar contexto previo, y ofrecer en la UI un selector de app con el PID raíz resuelto automáticamente.
+**Consecuencias:** criterios de captura y transcripción de la fase 0 cumplidos. Las tareas de ajuste pasan a la fase 2.

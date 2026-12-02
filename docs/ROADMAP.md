@@ -44,7 +44,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Capturar audio del sistema por WASAPI loopback y medir nivel RMS. — Validado 2026-12-02: 40 s reales (G733, 44,1 kHz, 8 canales), 0 descartes, RMS máx -21 dBFS.
 - [x] Capturar micrófono con CPAL de forma independiente y medir nivel RMS. — Validado 2026-12-02: HyperX QuadCast (48 kHz, 2 canales), 20 s, 0 descartes, RMS máx -26,8 dBFS.
 - [x] Documentar formato PCM obtenido (sample rate, canales, formato) y la conversión necesaria para el proveedor. (dispositivos en D-007; OpenAI pide PCM16 mono a 24 kHz: mezcla a mono y remuestreo implementados, D-014)
-- [ ] Comprobar si la captura por proceso (Zoom) es viable en el build de Windows disponible. (implementado: `capture --pid`; falta probar con Zoom)
+- [x] Comprobar si la captura por proceso (Zoom) es viable en el build de Windows disponible. — Viable en build 26200: probado con Chrome (PID raíz, árbol incluido) 30 s, 0 descartes, transcripción OK. No probado aún con Zoom ni el aislamiento frente a otras apps sonando a la vez.
 - [x] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). — Clave real guardada por el usuario; entrada `openai-api-key.meeting-copilot` en el Administrador de credenciales.
 - [x] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. — Validado con clave real sobre loopback: parciales palabra a palabra, finales ~1 s tras fin de turno. Hallazgo: con habla continua los turnos se cortan a mitad de frase (máx. 15 s / pausas cortas); ajustar en fase 2.
 - [x] Datos sintéticos para cuando falte hardware. (generador de tono en código, `synthetic` + test de integración; sin archivos en `tests/fixtures/`)
@@ -52,7 +52,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 ### Criterios de cierre
 - [x] Captura autorizada de audio real (loopback y micrófono) demostrada. — 2026-12-02.
 - [x] Transcripción de ese audio demostrada. — Loopback y micrófono con OpenAI (2026-12-02); finales en 0,7–1,0 s tras fin de turno. Hallazgos: turnos cortos aislados pierden contexto ("Hot Wheels" → "Both wheels"); frases partidas en pausas breves.
-- [ ] Limitaciones y hallazgos registrados en DECISIONS.md (incluido si la captura por proceso es viable).
+- [x] Limitaciones y hallazgos registrados en DECISIONS.md (incluido si la captura por proceso es viable). — D-017.
 
 ### QA
 - [ ] Revisar que no se guarda audio ni se loguean claves.
