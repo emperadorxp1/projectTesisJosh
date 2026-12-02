@@ -55,8 +55,16 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - Entradas: HyperX Quadcast (predeterminada, 48 kHz estéreo), Logitech G733 (48 kHz mono), cámara USB (48 kHz estéreo). cpal (host WASAPI) ve las mismas entradas, en f32.
 **Consecuencias:** la cadena de audio no puede asumir 48 kHz ni estéreo: hay que remuestrear y mezclar a mono antes del proveedor. **Pendiente:** confirmar la captura real (loopback y micrófono) y si la captura por proceso funciona con Zoom en este build.
 
-## D-008 — Proveedor de IA: modelo, eventos, tarifas y retención · Estado: Pendiente (proveedor elegido)
-**Decisión:** OpenAI, como propone el plan (decidido por el usuario el 2026-12-02). Todavía no hay API key, así que la transcripción del spike usa un `MockTranscriber`. Antes de integrarlo: verificar en la documentación oficial el modelo de transcripción en tiempo real, el formato de audio de entrada (frecuencia y codificación), los eventos, las tarifas y la retención. No fijar nada de esto sin verificarlo.
+## D-008 — Proveedor de transcripción: OpenAI Realtime · 2026-12-02 · Estado: Aceptada (falta validar con clave real)
+**Contexto:** la transcripción en tiempo real necesita un proveedor. La API de Claude no acepta audio, así que no puede transcribir; sí podrá usarse para detectar preguntas y generar respuestas (fase 6).
+**Decisión:** OpenAI (elegido por el usuario el 2026-12-02). Verificado en la documentación oficial el 2026-12-02 (guía *Realtime transcription*, referencia *Realtime* y página de precios de developers.openai.com):
+- WebSocket `wss://api.openai.com/v1/realtime?intent=transcription` (sin `model` en la URL) con `Authorization: Bearer`.
+- `session.update` con `session.type = "transcription"`; `audio.input.format` = `audio/pcm` a 24 000 Hz (PCM16 mono LE en base64); `transcription.model` = `gpt-live-transcribe`; `languages` (array ISO 639-1, no `language`); `turn_detection: null` (este modelo no admite VAD del servidor).
+- Audio con `input_audio_buffer.append`; el fin de turno lo marca el cliente con `input_audio_buffer.commit`.
+- Eventos: `conversation.item.input_audio_transcription.delta` / `.completed` / `.failed`, `input_audio_buffer.committed`, `error`. Los finales de turnos distintos pueden llegar desordenados: se asocian por `item_id`. El modelo no devuelve marcas de tiempo por palabra, hablantes ni confianza.
+- Precio publicado: `gpt-live-transcribe` ≈ 0,017 $/min.
+- Comportamiento observado: con una clave inválida, el handshake se completa y el servidor envía un evento `error` ("Incorrect API key provided").
+**Consecuencias:** coste ≈ 1 $/hora por cada fuente transcrita; con dos fuentes se duplica, y enviar solo los tramos con voz lo reduce. **Pendiente:** la política de retención de datos de OpenAI y la medición real de latencia y calidad en español (D-009).
 
 ## D-009 — Medición de latencia, precisión de preguntas y alineación · Estado: Pendiente
 **Decisión:** medir con corpus propio autorizado (fases 3, 5 y 6) y registrar resultados.
@@ -73,3 +81,12 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Decisión:** versiones vigentes en crates.io: `cpal` 0.18.2 (Apache-2.0), `wasapi` 0.28.0 (MIT), `rtrb` 0.4.1 (MIT/Apache-2.0; cola SPSC sin bloqueo para la cola acotada), `clap` 4.6, `anyhow` 1.0. La API se comprobó leyendo las fuentes y ejemplos del crate publicado. `wasapi` permite loopback del dispositivo (endpoint de salida inicializado en dirección Capture) y loopback por proceso (`AudioClient::new_application_loopback_client`).
 **Consecuencias:** se revisarán al empezar la fase 1 (`tokio`, `keyring`, `rubato`, etc.). Ojo: el loopback no recibe eventos cuando no suena nada; el timeout de espera no debe tratarse como error.
 
+
+## D-014 — Transcripción en el spike: turnos en el cliente, remuestreo y credenciales · 2026-12-02 · Estado: Aceptada (para el spike)
+**Contexto:** `gpt-live-transcribe` exige que el cliente marque los turnos y que el audio llegue a 24 kHz. `rubato` 5 cambió de API (usa `audioadapter`).
+**Decisión:**
+- VAD por energía en el cliente (`turns.rs`): umbral de RMS 0,01, 300 ms de pre-roll, commit tras 700 ms de silencio o cada 15 s de habla continua. Solo se envían los tramos con voz.
+- Remuestreo lineal propio en el spike. En la fase 2 se sustituye por `rubato` u otro con filtro anti-aliasing.
+- Credenciales con `keyring` 4.2 (función `v1`, Administrador de credenciales de Windows), servicio `meeting-copilot`, usuario `openai-api-key`.
+- WebSocket síncrono con `tungstenite` 0.30 (`native-tls`) en un hilo propio; `tokio-tungstenite` queda para la app.
+**Consecuencias:** los umbrales son hipótesis. Hay que ajustarlos con audio real: un umbral demasiado bajo envía ruido (y cuesta dinero) y uno demasiado alto corta palabras.

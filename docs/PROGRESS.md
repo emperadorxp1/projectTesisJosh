@@ -12,29 +12,29 @@
 
 - **Fecha:** 2026-12-02
 - **Hecho:**
-  - Instalados Rust 1.100.1 (rustup, MSVC) y VS 2022 Build Tools (C++) con winget. Repositorio git inicializado.
-  - Entorno y dispositivos registrados (D-007). Crates de audio verificados (D-013). Proveedor: OpenAI, sin API key todavía (D-008).
-  - Spike `audio-spike`: enumeración de dispositivos, captura WASAPI loopback (dispositivo o proceso), micrófono cpal, colas acotadas con descarte contabilizado, medidor RMS/dBFS, conversión a mono/PCM16, puerto `Transcriber` con mock, fuente sintética y `--consent` obligatorio.
+  - Proveedor de transcripción confirmado: OpenAI. API de transcripción en tiempo real verificada en la documentación oficial (D-008).
+  - Adaptador OpenAI en el spike: WebSocket, `session.update`, envío en base64, parser de eventos, parciales acumulados por `item_id`, latencia desde el commit hasta el texto final.
+  - Detección de turnos en el cliente, remuestreo a 24 kHz mono y API key en el Administrador de credenciales de Windows (`key set/status/delete`) (D-014).
+  - CLI: `capture --transcribe none|mock|openai --languages es,en`.
 - **Comandos ejecutados / resultados:**
-  - `cargo fmt --check` → OK · `cargo clippy --all-targets -- -D warnings` → OK · `cargo test` → 20 tests OK (19 unitarios + 1 de integración).
-  - `cargo run -- devices` → 6 salidas y 3 entradas WASAPI, 3 entradas cpal (hardware real).
-  - `cargo run -- synthetic --secs 3` → −9,0 dBFS esperados, 0 descartadas, audio 3,01 s / reloj 3,00 s.
-  - `capture` con audio real: **no ejecutado** (requiere consentimiento y que el usuario reproduzca audio y hable).
+  - `cargo fmt --check` → OK · `cargo clippy --all-targets -- -D warnings` → OK · `cargo test` → 37 OK (36 unitarios + 1 de integración), 1 ignorado (red).
+  - `cargo test -- --ignored` → OK: conexión real con OpenAI usando una clave falsa; el servidor responde con un evento `error` y el parser lo lee bien.
+  - `cargo run -- key status` → acceso al Administrador de credenciales OK (sin clave guardada).
+  - Captura con audio real: **todavía no ejecutada**.
 
 ## Siguiente paso
 
-1. El usuario ejecuta las pruebas de captura real del README del spike (loopback, mic, both, `--pid` con Zoom) y comparte la salida.
-2. Cuando haya API key de OpenAI: verificar la documentación oficial de transcripción en tiempo real (modelo, formato de audio, eventos), guardar la clave en el almacén de credenciales de Windows y sustituir el mock por el adaptador real.
-3. Con eso, `close-phase`.
+1. El usuario ejecuta las pruebas de captura real del README del spike (loopback, mic, both, `--pid` con Zoom).
+2. Cuando tenga la API key: `cargo run -- key set` y `capture --transcribe openai`, para medir calidad en español y latencia (D-009).
+3. Ajustar los umbrales de detección de turnos con audio real y luego `close-phase`.
 
 ## Bloqueos
 
-- Sin API key de OpenAI: bloquea las tareas de credencial y de transmisión al proveedor.
+- API key de OpenAI pendiente: bloquea solo la validación real de la transcripción.
 
 ## Pendiente de validación real
 
-- Captura WASAPI loopback del dispositivo predeterminado (G733, 44,1 kHz, 8 canales) y de otros dispositivos.
-- Captura de micrófono con cpal (HyperX Quadcast).
-- Las dos fuentes simultáneas, sin cruce con auriculares.
+- Captura WASAPI loopback (G733, 44,1 kHz, 8 canales) y micrófono cpal (HyperX Quadcast).
+- Las dos fuentes a la vez, sin cruce con auriculares; liberación de dispositivos al parar.
 - Loopback por proceso con Zoom (`--pid`).
-- Liberación de dispositivos al parar (el código la hace; no se ha observado con hardware real).
+- Transcripción real con OpenAI: calidad, latencia y umbrales de detección de turnos.

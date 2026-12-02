@@ -38,15 +38,15 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ### Tareas
 - [x] Verificar versión/build de Windows, toolchain Rust (MSVC) y dispositivos de audio disponibles; registrar en DECISIONS.md. (D-007)
-- [ ] Verificar en documentación oficial las versiones vigentes de `cpal`, `wasapi` (o bindings `windows`), `tokio` y del proveedor de transcripción. (crates de audio verificados en D-013; proveedor pendiente de API key, D-008)
+- [x] Verificar en documentación oficial las versiones vigentes de `cpal`, `wasapi` (o bindings `windows`), `tokio` y del proveedor de transcripción. (crates: D-013 y D-014; OpenAI: D-008. `tokio` se revisa en la fase 1)
 - [x] Crear un binario/crate Rust mínimo de spike (p. ej. `spikes/audio-spike/`), fuera de la futura app.
 - [x] Enumerar dispositivos de entrada y salida. (probado con hardware real)
 - [ ] Capturar audio del sistema por WASAPI loopback y medir nivel RMS. (implementado: `capture --source loopback`; falta validación real)
 - [ ] Capturar micrófono con CPAL de forma independiente y medir nivel RMS. (implementado: `capture --source mic`; falta validación real)
-- [ ] Documentar formato PCM obtenido (sample rate, canales, formato) y la conversión necesaria para el proveedor. (formatos de los dispositivos en D-007; conversión a mono/PCM16 implementada; falta el formato que exige el proveedor)
+- [x] Documentar formato PCM obtenido (sample rate, canales, formato) y la conversión necesaria para el proveedor. (dispositivos en D-007; OpenAI pide PCM16 mono a 24 kHz: mezcla a mono y remuestreo implementados, D-014)
 - [ ] Comprobar si la captura por proceso (Zoom) es viable en el build de Windows disponible. (implementado: `capture --pid`; falta probar con Zoom)
-- [ ] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). (pendiente: sin API key)
-- [ ] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. (puerto `Transcriber` + mock OK; falta proveedor real)
+- [ ] Guardar la credencial del proveedor en el almacén del SO (sin `.env` con claves reales). (implementado: `key set/status/delete` con `keyring`; acceso al Administrador de credenciales comprobado; falta guardar la clave real)
+- [ ] Transmitir un flujo autorizado al proveedor de transcripción y recibir texto parcial/final. (adaptador OpenAI implementado; conexión, TLS y eventos de error verificados contra OpenAI con una clave falsa; falta probar con clave real)
 - [x] Datos sintéticos para cuando falte hardware. (generador de tono en código, `synthetic` + test de integración; sin archivos en `tests/fixtures/`)
 
 ### Criterios de cierre
