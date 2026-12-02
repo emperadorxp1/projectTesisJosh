@@ -1,0 +1,24 @@
+# Rust
+target/
+
+# Node
+node_modules/
+dist/
+
+# Secretos y entorno local
+.env
+.env.*
+!.env.example
+
+# Audio capturado (no debe guardarse)
+*.raw
+*.wav
+
+# Claude Code: configuración local
+.claude/settings.local.json
+
+# SO / editores
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
