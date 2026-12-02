@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::application::demo_session::DemoSession;
+use crate::domain::audio::{AudioApp, AudioDevices, CaptureConfig};
 use crate::domain::events::SCHEMA_VERSION;
 use crate::domain::ports::Provider;
 use crate::domain::settings::Settings;
@@ -80,6 +81,11 @@ pub fn delete_provider_secret(state: State<'_, AppState>, provider_id: String) -
 /// Inicia una sesión de demostración (sin audio ni red). Devuelve su `session_id`.
 #[tauri::command]
 pub async fn start_demo(app: AppHandle, state: State<'_, AppState>) -> AppResult<String> {
+    if state.capture.is_running() {
+        return Err(AppError::Conflict(
+            "detén la captura de audio antes de iniciar la demo".into(),
+        ));
+    }
     let mut slot = state
         .demo
         .lock()
@@ -109,4 +115,67 @@ pub fn stop_demo(state: State<'_, AppState>) -> AppResult<()> {
         tracing::info!("sesión de demo detenida");
     }
     Ok(())
+}
+
+fn demo_running(state: &AppState) -> bool {
+    state
+        .demo
+        .lock()
+        .map(|d| d.as_ref().is_some_and(|s| !s.is_finished()))
+        .unwrap_or(false)
+}
+
+/// Las operaciones de audio bloquean (COM, apertura de dispositivos): fuera del hilo principal.
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| AppError::Internal(format!("tarea de audio fallida: {e}")))?
+}
+
+#[tauri::command]
+pub async fn list_audio_devices(state: State<'_, AppState>) -> AppResult<AudioDevices> {
+    let c = state.capture.clone();
+    blocking(move || c.list_devices()).await
+}
+
+#[tauri::command]
+pub async fn list_audio_apps(state: State<'_, AppState>) -> AppResult<Vec<AudioApp>> {
+    let c = state.capture.clone();
+    blocking(move || c.list_apps()).await
+}
+
+/// Inicia la captura real. Exige consentimiento explícito en `config`. Devuelve el `session_id`.
+#[tauri::command]
+pub async fn start_session(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: CaptureConfig,
+) -> AppResult<String> {
+    if demo_running(&state) {
+        return Err(AppError::Conflict(
+            "detén la demo antes de capturar audio real".into(),
+        ));
+    }
+    let c = state.capture.clone();
+    let sink = Arc::new(TauriEventSink::new(app));
+    let id = blocking(move || c.start(sink, &config)).await?;
+    tracing::info!("captura iniciada");
+    Ok(id)
+}
+
+#[tauri::command]
+pub async fn stop_session(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
+    let c = state.capture.clone();
+    blocking(move || c.stop(&session_id)).await
+}
+
+#[tauri::command]
+pub fn set_capture_paused(
+    state: State<'_, AppState>,
+    session_id: String,
+    paused: bool,
+) -> AppResult<()> {
+    state.capture.set_paused(&session_id, paused)
 }
