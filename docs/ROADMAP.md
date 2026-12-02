@@ -15,7 +15,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 | Fase | Nombre | Estado |
 |---|---|---|
-| 0 | Spike técnico | en curso |
+| 0 | Spike técnico | completada |
 | 1 | Base del proyecto | en curso |
 | 2 | Audio | pendiente |
 | 3 | Transcripción | pendiente |
@@ -30,7 +30,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 0 — Spike técnico · Estado: en curso
+## Fase 0 — Spike técnico · Estado: completada
 
 **Objetivo:** validar WASAPI, CPAL, formato PCM, credenciales y conexión IA con una prueba mínima en Rust, antes de construir la app.
 **Spec relacionada:** SPEC §5.1, §5.2, §3, §14.
@@ -55,8 +55,8 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Limitaciones y hallazgos registrados en DECISIONS.md (incluido si la captura por proceso es viable). — D-017.
 
 ### QA
-- [ ] Revisar que no se guarda audio ni se loguean claves.
-- [ ] Informe de cierre con comandos ejecutados y resultados reales.
+- [x] Revisar que no se guarda audio ni se loguean claves. — Sin escrituras a disco en `src/` ni `tests/`; la clave solo va en la cabecera `Authorization` (los errores de handshake no la incluyen); `key status` solo muestra la longitud; sin audio ni `.env` en git. Dispositivos liberados al parar (visto en las 4 capturas reales).
+- [x] Informe de cierre con comandos ejecutados y resultados reales. — 2026-12-02 (PROGRESS.md e informe de la sesión).
 
 ### Fuera de alcance
 - UI completa, RAG, teleprompter. La captura real no se considera aprobada con datos sintéticos.
