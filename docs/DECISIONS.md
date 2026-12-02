@@ -90,3 +90,8 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - Credenciales con `keyring` 4.2 (función `v1`, Administrador de credenciales de Windows), servicio `meeting-copilot`, usuario `openai-api-key`.
 - WebSocket síncrono con `tungstenite` 0.30 (`native-tls`) en un hilo propio; `tokio-tungstenite` queda para la app.
 **Consecuencias:** los umbrales son hipótesis. Hay que ajustarlos con audio real: un umbral demasiado bajo envía ruido (y cuesta dinero) y uno demasiado alto corta palabras.
+
+## D-015 — Empezar la fase 1 sin cerrar la fase 0 · 2026-12-02 · Estado: Aceptada
+**Contexto:** la fase 0 tiene todo el código hecho y probado con mocks, pero falta validarla con audio real y con la API key de OpenAI, que depende del usuario. La regla general es una fase cada vez.
+**Decisión:** el usuario decide empezar la fase 1 (base Tauri + React) en paralelo, porque no depende de esa validación. La fase 0 sigue `en curso` hasta completar sus criterios de cierre.
+**Consecuencias:** la rama `fase-1-base` sale de `fase-0-spike-audio`, para conservar la documentación y el spike. La fase 1 no integra audio ni transcripción: eso es de las fases 2 y 3, y debe partir de lo que valide el spike.
