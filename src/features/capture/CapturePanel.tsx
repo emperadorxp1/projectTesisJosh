@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { commands } from "@/ipc/commands";
 import type { AppError, AudioApp, AudioDevices, CaptureConfig } from "@/ipc/types";
+import { useCaptureForm } from "@/stores/captureForm";
 import { useSessionStore } from "@/stores/session";
 
 import { LevelMeter } from "./LevelMeter";
@@ -27,9 +28,7 @@ export function CapturePanel() {
   const { status, demo, levels, lastError, sessionId } = useSessionStore();
   const [devices, setDevices] = useState<AudioDevices | null>(null);
   const [apps, setApps] = useState<AudioApp[]>([]);
-  const [mic, setMic] = useState("default");
-  const [remote, setRemote] = useState("system:default");
-  const [consent, setConsent] = useState(false);
+  const { mic, remote, consent, setMic, setRemote, setConsent } = useCaptureForm();
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
 

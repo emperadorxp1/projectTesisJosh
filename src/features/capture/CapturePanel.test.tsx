@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventEnvelope } from "@/ipc/types";
+import { initialCaptureForm, useCaptureForm } from "@/stores/captureForm";
 import { initialSessionState, useSessionStore } from "@/stores/session";
 
 const api = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ function status(s: "running" | "paused", sequence: number): EventEnvelope {
 beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   useSessionStore.setState(initialSessionState);
+  useCaptureForm.setState(initialCaptureForm);
   api.listAudioDevices.mockResolvedValue({
     inputs: [{ id: "{mic-1}", name: "QuadCast", is_default: true }],
     outputs: [{ id: "{out-1}", name: "G733", is_default: true }],
@@ -131,5 +133,17 @@ describe("levelToFraction", () => {
     expect(levelToFraction(0)).toBe(1);
     expect(levelToFraction(-120)).toBe(0);
     expect(levelToFraction(6)).toBe(1);
+  });
+});
+
+describe("selection persistence", () => {
+  it("keeps the selection after the panel is unmounted (tab switch)", async () => {
+    const { unmount } = render(<CapturePanel />);
+    await userEvent.selectOptions(await screen.findByLabelText("Audio de la reunión"), "app:7672");
+    await userEvent.click(screen.getByLabelText(/Tengo permiso/));
+    unmount();
+    render(<CapturePanel />);
+    expect(await screen.findByLabelText("Audio de la reunión")).toHaveValue("app:7672");
+    expect(screen.getByLabelText(/Tengo permiso/)).toBeChecked();
   });
 });
