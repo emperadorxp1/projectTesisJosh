@@ -17,7 +17,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 |---|---|---|
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
-| 2 | Audio | en curso |
+| 2 | Audio | completada (D-020) |
 | 3 | Transcripción | pendiente |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
@@ -92,7 +92,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 2 — Audio · Estado: en curso
+## Fase 2 — Audio · Estado: completada (validaciones de hardware diferidas, D-020)
 
 **Objetivo:** motor de audio robusto con fuentes separadas.
 **Spec relacionada:** SPEC §5.1, §9.
@@ -109,11 +109,12 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Aviso de que el loopback incluye notificaciones y otras apps; recomendación de auriculares. — Se muestra al elegir una salida completa.
 
 ### Criterios de cierre
-- [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas. — Evidencia parcial (2026-12-02): unos 3 min con Zoom + QuadCast, cola máxima 0,4 %, 0 descartes, memoria plana (~50,6 MB). **La prueba completa la hará el usuario al final, al preparar la sustentación.**
+- [ ] Capturar Zoom y micrófono durante 15 min sin crecimiento de colas. — Evidencia parcial (2026-12-02): 4 min con Zoom + QuadCast, cola máxima 0,4 %, 0 descartes, memoria plana (~50,6 MB). **Diferida (D-020): el usuario la hará al preparar la sustentación.**
 - [x] Recursos liberados al parar (verificado). — El log confirma `dispositivos liberados` al detener, al pausar y al cerrar la app (también con una captura activa).
 
 ### QA
-- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación. — Tests unitarios OK (cola, sesión, controlador). El usuario no tiene auriculares Bluetooth: QA solo con USB (G733, QuadCast).
+- [ ] Pruebas con auriculares USB, Bluetooth y cambio de dispositivo; tests unitarios de buffers y cancelación. — Tests unitarios OK (cola, sesión, controlador; 63 Rust + 26 frontend). USB real OK (G733, QuadCast). Cambio físico de dispositivo diferido (D-020); Bluetooth no disponible.
+- [x] Revisión de seguridad: permisos Tauri solo `core:default`; logs sin audio, contenido ni claves (solo métricas de cola); en el repo solo hay claves ficticias de tests; no se guarda audio.
 
 ---
 

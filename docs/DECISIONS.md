@@ -127,3 +127,18 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - **Colas:** SPSC `rtrb` de capacidad fija (2 s de 8 canales a 48 kHz). Si se llenan, se descartan las muestras nuevas, se cuentan y se marca discontinuidad. `audio_level` (cada 100 ms) informa de la ocupación y los descartes; el log resume cada 60 s, sin contenido.
 - Una sola sesión de captura a la vez, excluyente con la demo. Al cerrar la app se libera la captura.
 **Consecuencias:** el puerto `AudioSource` del SPEC §6 se materializa como `AudioBackend` + `ActiveCapture` + `FrameSink`. La fase 3 implementa `FrameSink` con el remuestreo y el transcriptor.
+
+## D-020 — Cierre de la fase 2 con validaciones de hardware diferidas · 2026-12-02 · Estado: Aceptada
+**Contexto:** la fase 2 exige capturar Zoom y micrófono durante 15 min sin crecimiento de colas, y la QA pide probar el cambio de dispositivo. La implementación está terminada y validada con hardware real en sesiones cortas.
+**Decisión:** el usuario decide hacer la prueba de 15 min al final del proyecto, al preparar la sustentación de la tesis. La fase se cierra para avanzar a la fase 3 con estos criterios **sin marcar** y listados como pendientes de validación real:
+- 15 min Zoom + micrófono;
+- desconexión física de un dispositivo durante la captura.
+**Mediciones reales de la fase:**
+- Zoom por proceso (PID raíz) + QuadCast: 4 min, cola máxima 0,4 %, 0 descartes, unos 2930 bloques/min por fuente (20 ms), memoria estable (~50,6 MB) y handles estables.
+- Loopback del G733 (44,1 kHz, 8 canales) + QuadCast: 3 min, 0 descartes.
+- Parada, pausa y cierre de la app liberan los dispositivos.
+**Hallazgos corregidos:**
+- Con cpal 0.18 en WASAPI, silenciar el QuadCast emite `ErrorKind::Xrun` (flag de discontinuidad) de forma continua. Tratarlo como desconexión provocaba un bucle de reconexiones cada ~280 ms. Ahora `Xrun` marca discontinuidad, y los fallos repetidos en 30 s agotan los reintentos y detienen la sesión con aviso.
+- La selección de captura se perdía al cambiar de pestaña.
+- Un error de la interfaz dejaba la ventana en blanco con la captura activa. Ahora un ErrorBoundary muestra el aviso y un botón para detenerla.
+**Consecuencias:** riesgo bajo, porque la cola no crece en las sesiones medidas. Si la prueba larga falla, se reabre como corrección antes de la sustentación. Sin Bluetooth disponible, esa QA no se hará con el hardware actual.
