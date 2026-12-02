@@ -16,7 +16,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | Fase | Nombre | Estado |
 |---|---|---|
 | 0 | Spike técnico | en curso |
-| 1 | Base del proyecto | pendiente |
+| 1 | Base del proyecto | en curso |
 | 2 | Audio | pendiente |
 | 3 | Transcripción | pendiente |
 | 4 | Teleprompter básico | pendiente |
@@ -63,32 +63,32 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 1 — Base del proyecto · Estado: pendiente
+## Fase 1 — Base del proyecto · Estado: en curso
 
 **Objetivo:** esqueleto Tauri 2 + React compilando con CI, contratos, settings y manejo de errores.
 **Spec relacionada:** SPEC §2, §3, §4, §6, §7, §10, §11.
 
 ### Tareas
-- [ ] `git init` (si falta) y generar app Tauri + React + TypeScript en la raíz (SPEC §11).
-- [ ] Fijar lockfiles (`Cargo.lock`, `package-lock.json`); `.gitignore` y `.env.example` sin secretos.
-- [ ] Configurar Tailwind, shadcn/ui y Zustand (verificar versiones).
-- [ ] Estructura de capas Rust: `domain`, `application`, `infrastructure`, `commands`, `events` (solo lo que se use).
-- [ ] Definir puertos (`AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository`, `SecretStore`) y adaptadores falsos.
-- [ ] Sobre de eventos versionado (`schema_version`, `session_id`, `sequence`, `type`, `payload`).
-- [ ] Errores estructurados (`thiserror`/`anyhow`) y `tracing` con redacción.
-- [ ] SQLite + `sqlx` con migraciones versionadas; tabla `settings`.
-- [ ] `SecretStore` sobre el almacén del SO (`keyring` o equivalente) y comando `set_provider_secret`.
-- [ ] Capacidades Tauri mínimas por ventana.
-- [ ] Scripts npm: `lint`, `typecheck`, `test`. Actualizar la sección de comandos de AGENTS.md.
-- [ ] `.gitlab-ci.yml` con fmt, clippy, tests Rust, lint/typecheck/test frontend y build en runner Windows.
-- [ ] Modo demo con fixtures, sin servicios de pago.
+- [x] `git init` (si falta) y generar app Tauri + React + TypeScript en la raíz (SPEC §11). — create-tauri-app 4.7.5, Tauri 2.13, React 19, Vite 8, TS 6.
+- [x] Fijar lockfiles (`Cargo.lock`, `package-lock.json`); `.gitignore` y `.env.example` sin secretos. — No se crea `.env.example`: la app no usa variables de entorno (la clave va al almacén del SO).
+- [x] Configurar Tailwind, shadcn/ui y Zustand (verificar versiones). — Tailwind 4.3, shadcn 4.23 (preset Nova, fuentes locales), Zustand 5.1.
+- [x] Estructura de capas Rust: `domain`, `application`, `infrastructure`, `commands`, `events` (solo lo que se use). — `events` vive en `domain/events.rs`.
+- [x] ~~Definir puertos (`AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository`, `SecretStore`) y adaptadores falsos.~~ **Modificado por D-016:** solo `SecretStore`, `EventSink` y `Transcriber` (con `DemoTranscriber` e `InMemorySecretStore`); el resto, en su fase.
+- [x] Sobre de eventos versionado (`schema_version`, `session_id`, `sequence`, `type`, `payload`).
+- [x] Errores estructurados (`thiserror`/`anyhow`) y `tracing` con redacción. — `AppError` → `{code, message}` redactado.
+- [x] SQLite + `sqlx` con migraciones versionadas; tabla `settings`. — sqlx 0.9, WAL, `src-tauri/migrations/`.
+- [x] `SecretStore` sobre el almacén del SO (`keyring` o equivalente) y comando `set_provider_secret`. — También `has_`/`delete_provider_secret`; nunca se devuelve la clave.
+- [x] Capacidades Tauri mínimas por ventana. — Solo `core:default`; CSP restrictivo.
+- [x] Scripts npm: `lint`, `typecheck`, `test`. Actualizar la sección de comandos de AGENTS.md.
+- [x] `.gitlab-ci.yml` con fmt, clippy, tests Rust, lint/typecheck/test frontend y build en runner Windows. — Escrito (runner `saas-windows-medium-amd64`, beta); el empaquetado (`tauri build`) queda fuera de CI por ahora. **Sin ejecutar:** no hay remoto aún.
+- [x] Modo demo con fixtures, sin servicios de pago. — Sesión demo con guion de reunión simulado.
 
 ### Criterios de cierre
-- [ ] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows.
-- [ ] Todos los tests y linters pasan en local y en CI.
+- [ ] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows. — `tauri build` OK (MSI + NSIS) y el `.exe` de release arranca y crea la BD. Falta que el usuario pruebe `npm run tauri dev` y la UI a mano.
+- [ ] Todos los tests y linters pasan en local y en CI. — Local OK (Rust 23, frontend 14). CI pendiente de remoto.
 
 ### QA
-- [ ] Revisar permisos Tauri, ausencia de secretos en repo/logs y variables `VITE_*`.
+- [x] Revisar permisos Tauri, ausencia de secretos en repo/logs y variables `VITE_*`. — Sin `VITE_*` ni claves en el repo; logs sin contenido sensible.
 
 ---
 

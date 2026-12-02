@@ -30,3 +30,6 @@ dist-ssr/
 
 # Tauri
 src-tauri/gen/schemas
+.cargo-home/
+.npm/
+rustup-init.exe

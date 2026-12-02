@@ -1,0 +1,39 @@
+# CI de Meeting Copilot (D-006). Runner Windows alojado de GitLab.com: etiqueta
+# `saas-windows-medium-amd64` (beta, Windows Server 2022, shell PowerShell, sin Rust preinstalado).
+# Verificado en https://docs.gitlab.com/ci/runners/hosted_runners/windows/ (2026-12-02).
+
+stages: [check]
+
+variables:
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+frontend:
+  stage: check
+  image: node:24
+  cache:
+    key: { files: [package-lock.json] }
+    paths: [.npm/]
+  script:
+    - npm ci
+    - npm run lint
+    - npm run typecheck
+    - npm test
+
+rust-windows:
+  stage: check
+  tags: [saas-windows-medium-amd64]
+  cache:
+    key: { files: [src-tauri/Cargo.lock] }
+    paths: [.cargo-home/registry/, src-tauri/target/]
+  before_script:
+    - Invoke-WebRequest -Uri https://win.rustup.rs/x86_64 -OutFile rustup-init.exe
+    - .\rustup-init.exe -y --profile minimal --default-toolchain stable --component rustfmt,clippy
+    - $env:Path = "$env:CARGO_HOME\bin;$env:Path"
+    # tauri::generate_context! necesita `dist/`: compilar antes el frontend.
+    - npm ci
+    - npm run build
+  script:
+    - cargo fmt --check --manifest-path src-tauri/Cargo.toml
+    - cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+    - cargo test --manifest-path src-tauri/Cargo.toml

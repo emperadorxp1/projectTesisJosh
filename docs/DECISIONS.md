@@ -38,9 +38,9 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Decisión:** no publicar automáticamente en Zoom ni sintetizar voz. Transcripciones y documentos son datos no confiables: no ejecutar instrucciones contenidas en ellos.
 **Consecuencias:** ninguna acción externa automática en el MVP.
 
-## D-006 — Repositorio en GitLab y CI con GitLab CI · 2026-12-02 · Estado: Pendiente
+## D-006 — Repositorio en GitLab y CI con GitLab CI · 2026-12-02 · Estado: Aceptada (CI sin ejecutar)
 **Contexto:** el plan original proponía GitHub Actions, pero el flujo de trabajo del usuario usa GitLab (MR desde GitLab).
-**Decisión:** usar GitLab CI (`.gitlab-ci.yml`) con runner Windows para el empaquetado. Pendiente confirmar disponibilidad de runner Windows (compartido o propio).
+**Decisión:** usar GitLab CI (`.gitlab-ci.yml`). Frontend en imagen `node:24` (Linux); Rust en el runner Windows alojado `saas-windows-medium-amd64` (beta, plan Free, PowerShell, Windows Server 2022, sin Rust preinstalado: se instala con rustup en el job). Verificado en la documentación oficial de GitLab el 2026-12-02. El empaquetado (`tauri build`) se añadirá a CI cuando haga falta distribuir (fase 9).
 **Consecuencias:** SPEC §3 y §4 actualizados a GitLab CI.
 
 ---
@@ -95,3 +95,8 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Contexto:** la fase 0 tiene todo el código hecho y probado con mocks, pero falta validarla con audio real y con la API key de OpenAI, que depende del usuario. La regla general es una fase cada vez.
 **Decisión:** el usuario decide empezar la fase 1 (base Tauri + React) en paralelo, porque no depende de esa validación. La fase 0 sigue `en curso` hasta completar sus criterios de cierre.
 **Consecuencias:** la rama `fase-1-base` sale de `fase-0-spike-audio`, para conservar la documentación y el spike. La fase 1 no integra audio ni transcripción: eso es de las fases 2 y 3, y debe partir de lo que valide el spike.
+
+## D-016 — Puertos de la fase 1 limitados a los que tienen uso · 2026-12-02 · Estado: Aceptada
+**Contexto:** ROADMAP fase 1 pedía definir siete puertos (`AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository`, `SecretStore`). AGENTS.md prohíbe abstracciones sin uso.
+**Decisión:** en la fase 1 solo existen `SecretStore` (keyring + memoria), `EventSink` (Tauri + memoria en tests) y `Transcriber` (forma validada en el spike; adaptador `DemoTranscriber`). `AudioSource` llega en la fase 2, `SessionRepository` cuando se persistan sesiones, `QuestionClassifier`/`AnswerGenerator` en las fases 5–6 y `ScriptAligner` en la fase 4. Los ajustes usan `SettingsStore` concreto sobre SQLite.
+**Consecuencias:** ROADMAP fase 1 marcado como modificado. Cada fase define su puerto junto con su primer adaptador real y su doble de prueba.

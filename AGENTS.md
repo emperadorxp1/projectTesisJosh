@@ -47,7 +47,7 @@ Cuando el usuario pida uno de estos flujos (con estas palabras u otras equivalen
 
 ## Comandos de verificación
 
-> Se confirman al terminar la fase 1; actualiza esta sección si cambian los scripts.
+> Confirmados en la fase 1 (todos pasan en local). Actualiza esta sección si cambian los scripts. `cargo` desde la raíz requiere `--manifest-path`.
 
 ```bash
 cargo fmt --check --manifest-path src-tauri/Cargo.toml
