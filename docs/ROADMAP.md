@@ -16,7 +16,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | Fase | Nombre | Estado |
 |---|---|---|
 | 0 | Spike técnico | completada |
-| 1 | Base del proyecto | en curso |
+| 1 | Base del proyecto | completada |
 | 2 | Audio | pendiente |
 | 3 | Transcripción | pendiente |
 | 4 | Teleprompter básico | pendiente |
@@ -63,7 +63,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 1 — Base del proyecto · Estado: en curso
+## Fase 1 — Base del proyecto · Estado: completada
 
 **Objetivo:** esqueleto Tauri 2 + React compilando con CI, contratos, settings y manejo de errores.
 **Spec relacionada:** SPEC §2, §3, §4, §6, §7, §10, §11.
@@ -85,7 +85,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ### Criterios de cierre
 - [x] La app inicia (`npm run tauri dev`) y compila (`npm run tauri build`) en Windows. — `tauri build` OK (MSI + NSIS); `tauri dev` y la UI probados a mano por el usuario (2026-12-02).
-- [ ] Todos los tests y linters pasan en local y en CI. — Local OK (Rust 23, frontend 14). CI pendiente de remoto.
+- [x] Todos los tests y linters pasan en local y en CI. — Local: Rust 23 + spike 37, frontend 14, lint/typecheck OK. CI GitHub Actions en `6c118c4` (2026-12-02): `frontend` OK (19 s), `rust-windows` OK (app + spike, 7,5 min sin caché).
 
 ### QA
 - [x] Revisar permisos Tauri, ausencia de secretos en repo/logs y variables `VITE_*`. — Sin `VITE_*` ni claves en el repo; logs sin contenido sensible.

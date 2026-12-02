@@ -4,27 +4,24 @@
 
 ## Estado actual
 
-- **Fase activa:** Fase 1 — Base del proyecto (implementación completa; falta prueba manual de la UI y CI).
-- **Fase 0:** completada el 2026-12-02 (validación real con audio y clave de OpenAI; hallazgos en D-017).
-- **Rama:** `fase-1-base` (contiene también todo el trabajo y el cierre de la fase 0, D-015).
+- **Fase activa:** ninguna. Fases 0 y 1 completadas (2026-12-02). Siguiente: **Fase 2 — Audio**.
+- **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018). `main` = commit inicial de documentación; ramas `fase-0-spike-audio` y `fase-1-base` subidas. El usuario integra por pull request (`fase-1-base` contiene también la fase 0).
 - **Código:** app Tauri en la raíz (`src/` React, `src-tauri/` Rust). Spike de audio en `spikes/audio-spike/`.
 
 ## Última sesión
 
 - **Fecha:** 2026-12-02
 - **Hecho:**
-  - Fase 1 implementada (ver ROADMAP): capas Rust, ajustes SQLite, credenciales en keyring, eventos versionados, sesión demo, UI con Tailwind/shadcn/Zustand, ESLint/Vitest, CI en GitHub Actions (D-018).
-  - Fase 0 validada con audio real y cerrada. Clave de OpenAI guardada por el usuario en el Administrador de credenciales (`openai-api-key.meeting-copilot`).
+  - Fase 0 validada con audio real y clave de OpenAI, y cerrada (D-017).
+  - Fase 1 cerrada: app probada a mano por el usuario en `tauri dev`; CI migrada a GitHub Actions (D-018) y en verde.
 - **Comandos ejecutados / resultados:**
-  - Spike: `cargo fmt --check` OK · `cargo clippy --all-targets -D warnings` OK · `cargo test` → 37 OK, 1 ignorado.
-  - App: `cargo fmt --check` / `clippy` OK · `cargo test` → 23 OK · `npm run lint` / `typecheck` OK · `npm test` → 14 OK · `npm run tauri build` → MSI + NSIS OK.
-  - Capturas reales con OpenAI: loopback 40 s, micrófono 20 s, proceso Chrome 30 s → 0 descartes; finales en 0,7–1,1 s.
+  - Local: app `cargo fmt/clippy` OK, `cargo test` 23 OK; spike 37 OK + 1 ignorado; `npm run lint/typecheck` OK, `npm test` 14 OK; `npm run tauri build` → MSI + NSIS.
+  - CI (`6c118c4`): `frontend` OK en 19 s; `rust-windows` (app + spike) OK en 7,5 min sin caché.
 
 ## Siguiente paso
 
-1. Usuario: `npm run tauri dev` y probar a mano Demo (iniciar/detener) y Ajustes (persisten tras reiniciar; guardar/borrar clave).
-2. Comprobar que la CI de GitHub Actions pasa en `fase-1-base`.
-3. `/close-phase` de la fase 1 y empezar la fase 2 (audio), incorporando los ajustes de D-017 (cierre de turno, unir turnos cortos, selector de app por PID raíz).
+1. Usuario: abrir el pull request `fase-1-base` → `main` en GitHub y hacer merge.
+2. `/next-phase` para la fase 2 (audio), partiendo de `main` actualizado. Integrar el spike en la app e incorporar D-017: cierre de turno, unir turnos cortos o dar contexto, selector de app por PID raíz.
 
 ## Bloqueos
 
@@ -33,4 +30,4 @@
 ## Pendiente de validación real
 
 - Captura por proceso con Zoom y aislamiento con varias apps sonando a la vez (D-017).
-- Fase 1: UI a mano en `tauri dev`; guardado de clave desde la UI; primera ejecución de GitHub Actions.
+- Guardar la clave desde la UI de la app (probada desde el spike; la UI se probó a mano sin confirmar este paso concreto).
