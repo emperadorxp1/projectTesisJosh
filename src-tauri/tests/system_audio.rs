@@ -13,10 +13,22 @@ fn lists_real_devices_and_apps() {
     for d in devices.inputs.iter().chain(&devices.outputs) {
         println!("{} {}", if d.is_default { "*" } else { " " }, d.name);
     }
-    assert!(!devices.outputs.is_empty(), "debe haber al menos una salida");
+    assert!(
+        !devices.outputs.is_empty(),
+        "debe haber al menos una salida"
+    );
     assert!(devices.inputs.iter().filter(|d| d.is_default).count() <= 1);
-    let def_in = b.default_device_id(true).expect("predeterminado de entrada");
-    assert_eq!(def_in, devices.inputs.iter().find(|d| d.is_default).map(|d| d.id.clone()));
+    let def_in = b
+        .default_device_id(true)
+        .expect("predeterminado de entrada");
+    assert_eq!(
+        def_in,
+        devices
+            .inputs
+            .iter()
+            .find(|d| d.is_default)
+            .map(|d| d.id.clone())
+    );
     for a in b.list_apps().expect("enumerar apps") {
         println!("app: {} (PID {}, activa: {})", a.name, a.pid, a.active);
     }

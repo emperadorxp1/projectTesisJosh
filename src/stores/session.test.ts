@@ -72,3 +72,22 @@ describe("applyEvent", () => {
     expect(s.segments[0].id).toBe("id10");
   });
 });
+
+describe("audio levels", () => {
+  it("keeps the latest level per source", () => {
+    const level = (source: "local_mic" | "remote_audio", rms: number) => ({
+      source,
+      rms_dbfs: rms,
+      peak_dbfs: rms + 10,
+      silent: false,
+      queue_fill: 0.01,
+      dropped_samples: 0,
+    });
+    let s = started();
+    s = applyEvent(s, env(2, { type: "audio_level", payload: level("local_mic", -30) }));
+    s = applyEvent(s, env(3, { type: "audio_level", payload: level("remote_audio", -20) }));
+    s = applyEvent(s, env(4, { type: "audio_level", payload: level("local_mic", -40) }));
+    expect(s.levels.local_mic?.rms_dbfs).toBe(-40);
+    expect(s.levels.remote_audio?.rms_dbfs).toBe(-20);
+  });
+});

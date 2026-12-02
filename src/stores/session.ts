@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import {
   EVENT_SCHEMA_VERSION,
+  type AudioLevel,
   type AudioSourceKind,
   type EventEnvelope,
   type SessionStatus,
@@ -25,6 +26,8 @@ export interface SessionState {
   /** Segmentos en orden de llegada. */
   segments: Segment[];
   lastError: string | null;
+  /** Último nivel recibido por fuente. */
+  levels: Partial<Record<AudioSourceKind, AudioLevel>>;
 }
 
 export const initialSessionState: SessionState = {
@@ -34,6 +37,7 @@ export const initialSessionState: SessionState = {
   lastSequence: 0,
   segments: [],
   lastError: null,
+  levels: {},
 };
 
 /** Máximo de segmentos en memoria: la transcripción no se guarda por defecto (D-003). */
@@ -55,6 +59,8 @@ export function applyEvent(state: SessionState, env: EventEnvelope): SessionStat
   switch (env.type) {
     case "session_status":
       return { ...next, status: env.payload.status, demo: env.payload.demo };
+    case "audio_level":
+      return { ...next, levels: { ...next.levels, [env.payload.source]: env.payload } };
     case "session_error":
       return { ...next, lastError: env.payload.message };
     case "transcript_partial":

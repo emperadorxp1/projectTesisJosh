@@ -31,6 +31,8 @@ pub struct SessionOptions {
     pub reconnect_backoff: Vec<Duration>,
     pub silence_threshold_dbfs: f32,
     pub silence_hold_ms: u64,
+    /// Cada cuánto se registra en el log el estado de las colas (evidencia para sesiones largas).
+    pub stats_interval: Duration,
     pub queue_capacity: usize,
 }
 
@@ -46,6 +48,7 @@ impl Default for SessionOptions {
                 .collect(),
             silence_threshold_dbfs: -50.0,
             silence_hold_ms: 800,
+            stats_interval: Duration::from_secs(60),
             queue_capacity: QUEUE_CAPACITY,
         }
     }
@@ -180,6 +183,8 @@ struct Source {
     meter: LevelMeter,
     silence: SilenceDetector,
     fill_max: f32,
+    /// Máximo de ocupación desde el último resumen periódico.
+    fill_peak: f32,
     raw: Vec<f32>,
 }
 
@@ -203,6 +208,7 @@ impl Source {
             meter: LevelMeter::default(),
             silence: SilenceDetector::new(opts.silence_threshold_dbfs, opts.silence_hold_ms),
             fill_max: 0.0,
+            fill_peak: 0.0,
             raw: Vec::with_capacity(48_000),
         }
     }
@@ -251,7 +257,9 @@ impl Source {
     /// Drena la cola y produce un bloque mono con marca de tiempo.
     fn process(&mut self) -> Option<AudioFrame> {
         let (q, fmt) = (self.consumer.as_mut()?, self.format.as_ref()?);
-        self.fill_max = self.fill_max.max(q.fill_ratio());
+        let fill = q.fill_ratio();
+        self.fill_max = self.fill_max.max(fill);
+        self.fill_peak = self.fill_peak.max(fill);
         self.raw.clear();
         q.drain_into(&mut self.raw);
 
@@ -327,6 +335,7 @@ impl Worker {
         let mut paused = false;
         let mut last_level = Instant::now();
         let mut last_poll = Instant::now();
+        let mut last_stats = Instant::now();
 
         while !self.control.stop.load(Ordering::Relaxed) {
             let want_paused = self.control.paused.load(Ordering::Relaxed);
@@ -349,6 +358,18 @@ impl Worker {
                 break;
             }
 
+            if last_stats.elapsed() >= self.opts.stats_interval {
+                last_stats = Instant::now();
+                for s in self.sources.iter_mut() {
+                    tracing::info!(
+                        source = ?s.kind,
+                        queue_fill_peak = format!("{:.3}", std::mem::take(&mut s.fill_peak)),
+                        dropped_total = s.dropped_total(),
+                        frames = s.sequence,
+                        "estado de captura"
+                    );
+                }
+            }
             if last_poll.elapsed() >= self.opts.default_poll {
                 last_poll = Instant::now();
                 self.check_default_devices();

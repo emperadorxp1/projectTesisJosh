@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
+import { CapturePanel } from "@/features/capture/CapturePanel";
 import { DemoPanel } from "@/features/meeting/DemoPanel";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { useAppEvents } from "@/hooks/useAppEvents";
@@ -26,14 +28,18 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-6">
-      <header className="flex items-baseline justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Meeting Copilot</h1>
-        {version && <span className="font-mono text-xs text-muted-foreground">v{version}</span>}
+        <div className="flex items-center gap-3">
+          <CaptureIndicator />
+          {version && <span className="font-mono text-xs text-muted-foreground">v{version}</span>}
+        </div>
       </header>
 
       <Tabs defaultValue="home">
         <TabsList>
           <TabsTrigger value="home">Inicio</TabsTrigger>
+          <TabsTrigger value="capture">Captura</TabsTrigger>
           <TabsTrigger value="demo">Demo</TabsTrigger>
           <TabsTrigger value="settings">Ajustes</TabsTrigger>
         </TabsList>
@@ -48,6 +54,10 @@ export default function App() {
               </CardHeader>
             </Card>
           ))}
+        </TabsContent>
+
+        <TabsContent value="capture" className="pt-2">
+          <CapturePanel />
         </TabsContent>
 
         <TabsContent value="demo" className="pt-2">
