@@ -4,11 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { buildConfig } from "@/features/capture/CapturePanel";
+import { LevelMeter } from "@/features/capture/LevelMeter";
+import { RemoteAudioHint } from "@/features/capture/RemoteAudioHint";
 import { useHybrid } from "@/hooks/useHybrid";
 import { commands } from "@/ipc/commands";
 import type { AppError, AudioApp, AudioDevices, HybridConfig, HybridPhase, ScriptSummary } from "@/ipc/types";
 import { useCaptureForm } from "@/stores/captureForm";
 import { isHybridActive, useHybridStore } from "@/stores/hybrid";
+import { useSessionStore } from "@/stores/session";
 
 const selectClass = "h-9 w-full rounded-md border bg-transparent px-2 text-sm disabled:opacity-60";
 
@@ -42,6 +45,7 @@ export function HybridCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const active = isHybridActive(hybrid);
+  const levels = useSessionStore((s) => s.levels);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +108,11 @@ export function HybridCard() {
               <span className="font-medium">Estado:</span> {PHASE[hybrid.phase]}
               {hybrid.queue.length > 0 && ` · ${hybrid.queue.length} en cola`}
             </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <LevelMeter label="Tu micrófono" level={levels.local_mic} />
+              <LevelMeter label="Audio de la reunión" level={levels.remote_audio} />
+            </div>
+            <RemoteAudioHint />
             <div className="flex flex-wrap gap-2">
               <Button variant="destructive" disabled={busy} onClick={() => void run(() => commands.stopHybrid())}>
                 Terminar exposición

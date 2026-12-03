@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { Button } from "@/components/ui/button";
 import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
+import { RemoteAudioHint } from "@/features/capture/RemoteAudioHint";
 import { QuestionPanel } from "@/features/hybrid/QuestionPanel";
 import { useHybrid } from "@/hooks/useHybrid";
 import { useAppEvents } from "@/hooks/useAppEvents";
@@ -224,6 +225,7 @@ export function TeleprompterWindow() {
           </div>
         )}
         {showSettings && <DisplaySettings prefs={prefs} onChange={changePrefs} />}
+        <RemoteAudioHint className="rounded-md border border-amber-400/70 p-2 text-sm text-amber-400" />
         {error && (
           <p role="alert" className="text-sm text-red-500">
             {error}

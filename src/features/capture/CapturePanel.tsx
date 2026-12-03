@@ -11,6 +11,7 @@ import { useSessionStore } from "@/stores/session";
 import { TranscriptView } from "@/features/meeting/TranscriptView";
 
 import { LevelMeter } from "./LevelMeter";
+import { RemoteAudioHint } from "./RemoteAudioHint";
 import { TranscriptionStatusList } from "./TranscriptionStatus";
 
 const LIVE = ["starting", "running", "paused", "reconnecting"];
@@ -213,6 +214,7 @@ export function CapturePanel() {
           <div className="grid gap-4">
             {config.mic && <LevelMeter label="Tu micrófono" level={levels.local_mic} />}
             {config.remote && <LevelMeter label="Audio de la reunión" level={levels.remote_audio} />}
+            <RemoteAudioHint />
           </div>
         )}
 
