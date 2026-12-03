@@ -3,4 +3,6 @@
 pub mod audio;
 pub mod events;
 pub mod ports;
+pub mod script;
 pub mod settings;
+pub mod teleprompter;
