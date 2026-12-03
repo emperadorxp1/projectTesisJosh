@@ -3,6 +3,7 @@
 pub mod assistant;
 pub mod audio;
 pub mod events;
+pub mod hybrid;
 pub mod ports;
 pub mod script;
 pub mod settings;

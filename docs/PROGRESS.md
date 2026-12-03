@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–6 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 7 — Modo híbrido**.
-- **Rama:** `fase-6-asistente-preguntas` subida a GitHub; falta el pull request a `main`.
+- **Fase activa:** ninguna. Fases 0–7 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 8 — MVP release**.
+- **Rama:** `fase-7-modo-hibrido` subida a GitHub; falta el pull request a `main`.
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -13,29 +13,31 @@
   - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
   - Voz: `application/voice`.
   - Asistente: `domain/assistant.rs`, `application/assistant`, `infrastructure/llm`, `assistant_commands.rs`; UI en `src/features/assistant`.
+  - Modo híbrido: `domain/hybrid.rs`, `application/hybrid` (máquina, servicio, E2E simulado), `hybrid_commands.rs`; UI en `src/features/hybrid` y el panel del teleprompter.
 
 ## Última sesión
 
 - **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 6 cerrada (D-027, D-028, D-029). El usuario la probó en la app.
-  - Corregidos dos fallos de la prueba real: el bloqueo al abrir la ventana del asistente y la caída al crear el cliente de OpenAI.
-  - El usuario pidió respuestas basadas en su tesis (.docx): queda para la fase 9.
+  - Fase 7 cerrada (D-030, D-031). El usuario la probó con micrófono y audio de la reunión.
+  - Hallazgo: si la fuente remota elegida no recibe audio, la app no avisa (solo se ve en el registro). Queda como mejora para la fase 8.
 - **Comandos ejecutados / resultados (cierre):**
-  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 162 OK + 2 ignorados (opt-in).
-  - `npm run lint` / `typecheck` OK; `npm test` 62 OK.
-  - `npm run tauri build`: MSI 5,35 MiB + NSIS 3,98 MiB.
+  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 177 OK + 1 ignorado (opt-in).
+  - `npm run lint` / `typecheck` OK; `npm test` 70 OK.
+  - `npm run tauri build`: MSI 5,49 MiB + NSIS 4,10 MiB.
 
 ## Siguiente paso
 
-1. Pull request `fase-6-asistente-preguntas` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 7 (modo híbrido).
+1. Pull request `fase-7-modo-hibrido` → `main` y merge (comprobar la CI).
+2. `/next-phase` → Fase 8 (MVP release). Proponer medidores de nivel y el aviso «no llega audio de la reunión» en la tarjeta híbrida y el teleprompter.
 
 ## Bloqueos
 
 - Ninguno.
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
+
+- Fase 7 (D-031): cola con varias preguntas reales seguidas (en la prueba real hubo una sola).
 
 - Fase 6 (D-028): latencia de punta a punta (final de la pregunta → primer texto) en una reunión real; corpus mayor y con transcripciones reales.
 

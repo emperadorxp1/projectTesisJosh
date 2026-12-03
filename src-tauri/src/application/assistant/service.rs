@@ -79,6 +79,8 @@ struct Shared {
     slot: Mutex<Option<AnswerJob>>,
     wake: Condvar,
     closed: AtomicBool,
+    /// Responder sola cada pregunta detectada. En el modo híbrido lo decide la sesión (cola).
+    auto_answer: AtomicBool,
     first_token_ms: Mutex<Vec<u64>>,
 }
 
@@ -107,6 +109,7 @@ impl AssistantService {
             slot: Mutex::new(None),
             wake: Condvar::new(),
             closed: AtomicBool::new(false),
+            auto_answer: AtomicBool::new(true),
             first_token_ms: Mutex::new(Vec::new()),
         });
         let (tx, rx) = sync_channel(QUEUE);
@@ -128,6 +131,12 @@ impl AssistantService {
     /// Modelo de lenguaje disponible (o ninguno: modo demo o sin clave).
     pub fn set_llm(&self, llm: Option<Arc<dyn LanguageModel>>) {
         *lock(&self.shared.llm) = llm;
+    }
+
+    /// Con `false`, las preguntas detectadas se publican pero no se responden hasta que alguien
+    /// llame a `retry` (modo híbrido). Las preguntas manuales se responden siempre.
+    pub fn set_auto_answer(&self, on: bool) {
+        self.shared.auto_answer.store(on, Ordering::SeqCst);
     }
 
     pub fn has_llm(&self) -> bool {
@@ -245,20 +254,23 @@ impl Shared {
         confidence: Option<f32>,
         category: Option<String>,
     ) {
-        self.publisher
-            .publish(AppEvent::QuestionDetected(DetectedQuestion {
-                question_id: record.id,
-                text: record.text.clone(),
-                source: record.source,
-                origin,
-                confidence,
-                category,
-            }));
-        let mut qs = lock(&self.questions);
-        qs.push_back(record);
-        while qs.len() > RECENT_QUESTIONS {
-            qs.pop_front();
+        let event = AppEvent::QuestionDetected(DetectedQuestion {
+            question_id: record.id,
+            text: record.text.clone(),
+            source: record.source,
+            origin,
+            confidence,
+            category,
+        });
+        // Se registra antes de publicar: quien reciba el evento puede pedir su respuesta.
+        {
+            let mut qs = lock(&self.questions);
+            qs.push_back(record);
+            while qs.len() > RECENT_QUESTIONS {
+                qs.pop_front();
+            }
         }
+        self.publisher.publish(event);
     }
 
     /// La nueva respuesta pasa a ser la activa; la anterior deja de publicar.
@@ -402,7 +414,9 @@ fn classify(
         Some(c.confidence),
         Some(c.category),
     );
-    shared.start_answer(id, question, received);
+    if shared.auto_answer.load(Ordering::SeqCst) {
+        shared.start_answer(id, question, received);
+    }
 }
 
 fn summarize_if_needed(shared: &Shared) {

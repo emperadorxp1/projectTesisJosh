@@ -7,6 +7,7 @@
 use serde::Serialize;
 
 use crate::domain::assistant::{AnswerCompleted, AnswerDelta, DetectedQuestion};
+use crate::domain::hybrid::HybridState;
 use crate::domain::teleprompter::TeleprompterState;
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -87,6 +88,7 @@ pub enum AppEvent {
     QuestionDetected(DetectedQuestion),
     AnswerDelta(AnswerDelta),
     AnswerCompleted(AnswerCompleted),
+    HybridStateChanged(HybridState),
 }
 
 impl AppEvent {
@@ -103,6 +105,7 @@ impl AppEvent {
             AppEvent::AnswerDelta(_) => "answer_delta",
             AppEvent::AnswerCompleted(_) => "answer_completed",
             AppEvent::ScriptPositionChanged(_) => "script_position_changed",
+            AppEvent::HybridStateChanged(_) => "hybrid_state_changed",
         }
     }
 }

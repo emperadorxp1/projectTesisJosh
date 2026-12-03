@@ -8,6 +8,10 @@ import type {
   AppInfo,
   AssistantPrefs,
   AssistantStatus,
+  HybridAction,
+  HybridConfig,
+  HybridPrefs,
+  HybridState,
   AudioApp,
   AudioDevices,
   CaptureConfig,
@@ -86,4 +90,11 @@ export const commands = {
   retryAnswer: (questionId: number) => call<void>("retry_answer", { questionId }),
   cancelAnswer: (questionId: number) => call<void>("cancel_answer", { questionId }),
   clearAssistant: () => call<void>("clear_assistant"),
+  /** Modo híbrido: exige consentimiento; captura micrófono y audio remoto y abre el guion. */
+  startHybrid: (config: HybridConfig) => call<HybridState>("start_hybrid", { config }),
+  stopHybrid: () => call<HybridState>("stop_hybrid"),
+  hybridControl: (action: HybridAction) => call<HybridState>("hybrid_control", { action }),
+  getHybridState: () => call<HybridState>("get_hybrid_state"),
+  getHybridPrefs: () => call<HybridPrefs>("get_hybrid_prefs"),
+  saveHybridPrefs: (prefs: HybridPrefs) => call<HybridPrefs>("save_hybrid_prefs", { prefs }),
 };

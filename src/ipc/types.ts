@@ -298,3 +298,55 @@ export interface AssistantStatus {
   available: boolean;
   reason: string | null;
 }
+
+// ---- Modo híbrido (fase 7) ----
+
+export type HybridPhase = "idle" | "presenting" | "paused" | "question_pending" | "answering" | "completed";
+
+export interface HybridQuestion {
+  question_id: number;
+  text: string;
+  status: "pending" | "answering" | "answered" | "failed";
+  message: string | null;
+}
+
+export interface HybridState {
+  phase: HybridPhase;
+  /** Pregunta mostrada en el teleprompter. */
+  current: HybridQuestion | null;
+  /** Preguntas posteriores (cola acotada). */
+  queue: HybridQuestion[];
+  /** Descartadas por cola llena. */
+  dropped: number;
+  auto_pause: boolean;
+  paused_by_question: boolean;
+}
+
+export interface HybridPrefs {
+  auto_pause: boolean;
+}
+
+export interface HybridConfig {
+  script_id: string;
+  mic: { device_id: string | null };
+  remote: RemoteTarget;
+  consent: boolean;
+}
+
+export type HybridAction =
+  | { action: "resume" }
+  | { action: "dismiss"; question_id: number }
+  | { action: "answer_next" }
+  | { action: "retry" };
+
+export const HYBRID_EVENT = "hybrid_state_changed";
+
+export interface HybridEnvelope {
+  schema_version: number;
+  session_id: string;
+  sequence: number;
+  type: typeof HYBRID_EVENT;
+  payload: HybridState;
+}
+
+export const HYBRID_ACTIVE: readonly HybridPhase[] = ["presenting", "paused", "question_pending", "answering"];

@@ -332,3 +332,63 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - La latencia de punta a punta (final de la pregunta → primer texto) no se midió en una reunión real.
 - El corpus es pequeño y lo escribió el propio equipo.
 - Sin documentos, las respuestas se basan solo en la conversación y en conocimiento general.
+
+## D-030 — Modo híbrido: máquina de estados, cola y retorno al guion (fase 7) · 2026-12-03 · Estado: Aceptada
+**Contexto:** SPEC §5.6 pide exponer con el teleprompter, avisar de las preguntas remotas sin detener la captura, pausar opcionalmente, tener una cola acotada y retomar desde el cursor guardado.
+
+**Decisión:**
+- **Interfaz (decisión del usuario):**
+  - El aviso y la respuesta sugerida aparecen **dentro del teleprompter**, en un panel inferior con «Retomar guion (Ctrl+Shift+R)», «Descartar», «Reintentar» y «Siguiente pregunta (+N)». La ventana del asistente conserva el historial.
+  - El modo se inicia desde la tarjeta **«Exposición con preguntas»** de la ventana principal (guion, micrófono, fuente remota, pausa automática y consentimiento explícito). `start_hybrid` abre el guion, captura y transcribe las dos fuentes con turnos cortos (D-025) y pone el teleprompter en modo voz.
+- **Máquina de estados pura** (`application/hybrid/machine.rs`):
+  - Estados de SPEC §5.6: Idle, Presenting, Paused, QuestionPending, Answering, Completed.
+  - Recibe entradas y devuelve efectos: pausar o reanudar el teleprompter, pedir o cancelar una respuesta. No toca la captura.
+  - Interpretaciones del diagrama:
+    - un fallo o una cancelación con la pregunta pendiente lleva a Paused: se espera a que la persona reintente, descarte o retome, y el guion no se toca;
+    - de Answering solo se sale con «Retomar», nunca al terminar la respuesta;
+    - una pregunta también se acepta con el guion pausado a mano.
+- **Separación de estados:**
+  - la captura sigue siempre;
+  - el teleprompter conserva su estado canónico (D-023);
+  - el asistente genera la respuesta;
+  - `HybridService` orquesta los tres desde los eventos (`HybridFeed` envuelve el sink del asistente y el de la captura) y publica `hybrid_state_changed`.
+- **Cola:**
+  - en el modo híbrido el asistente no responde solo (`auto_answer = false`), así que una pregunta nueva no corta la respuesta que se está leyendo;
+  - las preguntas remotas posteriores esperan en una cola de 5 (al llenarse se descarta la más antigua y se cuenta);
+  - la respuesta se pide con `retry` cuando la pregunta pasa a ser la actual;
+  - al retomar, la cola no interrumpe: «Responder» la saca.
+  - Al terminar la sesión, el asistente vuelve a responder solo.
+- **Pausa automática:** `hybrid.prefs.auto_pause`, desactivada por defecto. Al pausar se congela el cursor y la alineación queda suspendida, porque el seguidor de voz solo actúa con el guion en marcha. «Retomar» reanuda el guion y el seguidor vuelve a partir del cursor guardado.
+- **Retomar:**
+  - con el modo híbrido activo, la acción `resume` del teleprompter (botón o Ctrl+Shift+R) significa «Retomar»: cierra la pregunta, cancela su respuesta si seguía generándose y reanuda el guion;
+  - «Descartar» la pregunta actual solo reanuda si fue la pregunta la que pausó el guion.
+- **Fin de la sesión:** «Terminar exposición», cerrar el teleprompter o detener la captura desde el indicador.
+- **Contrato IPC:**
+  - comandos `start_hybrid`, `stop_hybrid`, `hybrid_control` (resume, dismiss, answer_next, retry), `get_hybrid_state` y `get/save_hybrid_prefs`;
+  - evento `hybrid_state_changed`.
+
+**Consecuencias:**
+- Solo las preguntas del audio remoto entran en el flujo híbrido; las manuales de la ventana del asistente se responden como antes, y si se lanzan durante una respuesta híbrida la sustituyen (queda como «respuesta cancelada»).
+- La latencia hasta el aviso incluye ahora la clasificación (~1 s) antes de que la máquina pida la respuesta, igual que en la fase 6.
+- La posición del guion se guarda en disco al terminar la sesión o pausar desde los controles; las pausas por pregunta solo la congelan en memoria.
+
+## D-031 — Cierre de la fase 7 · 2026-12-03 · Estado: Aceptada
+**Evidencia:**
+- Tests:
+  - Rust 177 + 1 opt-in. Incluye 12 de la máquina de estados (todas las transiciones del diagrama, cola llena, ids tardíos, pausa automática activada y desactivada, «Retomar» sin reanudar solo).
+  - 3 E2E simulados con micrófono y audio remoto a la vez por la cadena de sinks real y el modelo simulado: el cursor se congela con la pregunta, la respuesta aparece y al retomar sigue en la misma palabra.
+  - Interfaz 70: store, panel del teleprompter, tarjeta con consentimiento obligatorio.
+- Prueba real del usuario («Exposición con preguntas», micrófono HyperX y loopback de la salida predeterminada), confirmada con «funciona». Según el registro:
+  - se transcribieron 24 turnos del micrófono y 7 remotos;
+  - al cambiar la salida predeterminada de Windows, la app reabrió el audio remoto sola;
+  - se detectó una pregunta remota (clasificación 2,3 s) y el primer texto de la respuesta llegó 2,6 s después;
+  - la sesión terminó liberando los dispositivos, sin descartes.
+- `npm run tauri build`: MSI 5,49 MiB + NSIS 4,10 MiB.
+
+**Hallazgos:**
+- Al principio no aparecía el panel. El audio sonaba por otro dispositivo, y en la salida elegida entraban 0 fragmentos. La app no lo avisaba: solo se veía en el registro.
+- Se corrigió antes de la prueba: «Empezar exposición» se activaba sin consentimiento (el backend lo rechazaba igualmente).
+
+**Limitaciones:**
+- En la prueba real hubo una sola pregunta, así que la cola de varias preguntas solo se probó en simulación.
+- No hay medidores ni aviso de «no llega audio de la reunión» en la tarjeta ni en el teleprompter (mejora propuesta para la fase 8).

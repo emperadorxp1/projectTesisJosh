@@ -2,7 +2,18 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ScriptPositionEnvelope, TeleprompterState, TeleprompterView } from "@/ipc/types";
+import type { HybridState, ScriptPositionEnvelope, TeleprompterState, TeleprompterView } from "@/ipc/types";
+
+const hybridIdle: HybridState = {
+  phase: "idle",
+  current: null,
+  queue: [],
+  dropped: 0,
+  auto_pause: false,
+  paused_by_question: false,
+};
+import { initialAssistantState, useAssistantStore } from "@/stores/assistant";
+import { initialHybridState, useHybridStore } from "@/stores/hybrid";
 import { initialTeleprompter, useTeleprompterStore } from "@/stores/teleprompter";
 
 const api = vi.hoisted(() => ({
@@ -12,11 +23,26 @@ const api = vi.hoisted(() => ({
   teleprompterControl: vi.fn(),
   startVoiceMode: vi.fn(),
   stopSession: vi.fn(),
+  getHybridState: vi.fn(),
+  hybridControl: vi.fn(),
+  saveHybridPrefs: vi.fn(),
 }));
 vi.mock("@/ipc/commands", () => ({ commands: api }));
-const events = vi.hoisted(() => ({ handler: null as null | ((e: unknown) => void) }));
+const events = vi.hoisted(() => ({
+  handler: null as null | ((e: unknown) => void),
+  hybrid: null as null | ((e: unknown) => void),
+  assistant: null as null | ((e: unknown) => void),
+}));
 vi.mock("@/ipc/events", () => ({
   subscribeToAppEvents: () => Promise.resolve(() => undefined),
+  subscribeToHybrid: (h: (e: unknown) => void) => {
+    events.hybrid = h;
+    return Promise.resolve(() => undefined);
+  },
+  subscribeToAssistantEvents: (h: (e: unknown) => void) => {
+    events.assistant = h;
+    return Promise.resolve(() => undefined);
+  },
   subscribeToScriptPosition: (h: (e: unknown) => void) => {
     events.handler = h;
     return Promise.resolve(() => undefined);
@@ -71,7 +97,12 @@ beforeEach(() => {
   api.getTeleprompterView.mockResolvedValue(view);
   api.getTeleprompterDisplay.mockRejectedValue({ code: "internal", message: "x" });
   api.teleprompterControl.mockResolvedValue(state);
+  api.getHybridState.mockResolvedValue(hybridIdle);
+  api.hybridControl.mockResolvedValue(hybridIdle);
+  api.saveHybridPrefs.mockImplementation((p) => Promise.resolve(p));
   events.handler = null;
+  useHybridStore.setState(initialHybridState);
+  useAssistantStore.setState(initialAssistantState);
 });
 
 describe("TeleprompterControls", () => {
@@ -257,5 +288,48 @@ describe("TeleprompterWindow", () => {
     api.getTeleprompterView.mockResolvedValue(null);
     render(<TeleprompterWindow />);
     expect(await screen.findByText(/No hay ningún guion abierto/)).toBeInTheDocument();
+  });
+
+  it("shows a remote question with its answer and returns to the script", async () => {
+    render(<TeleprompterWindow />);
+    await screen.findByText("Buenos");
+    expect(screen.queryByRole("region", { name: "Pregunta de la reunión" })).not.toBeInTheDocument();
+    act(() =>
+      events.hybrid?.({
+        schema_version: 1,
+        session_id: "hybrid",
+        sequence: 1,
+        type: "hybrid_state_changed",
+        payload: {
+          ...hybridIdle,
+          phase: "answering",
+          paused_by_question: true,
+          current: { question_id: 5, text: "¿Por qué Rust?", status: "answering", message: null },
+        },
+      }),
+    );
+    act(() =>
+      events.assistant?.({
+        schema_version: 1,
+        session_id: "assistant",
+        sequence: 1,
+        type: "question_detected",
+        payload: { question_id: 5, text: "¿Por qué Rust?", source: "remote_audio", origin: "auto", confidence: 0.9, category: "technical" },
+      }),
+    );
+    act(() =>
+      events.assistant?.({
+        schema_version: 1,
+        session_id: "assistant",
+        sequence: 2,
+        type: "answer_delta",
+        payload: { question_id: 5, delta: "Por seguridad de memoria." },
+      }),
+    );
+    const panel = screen.getByRole("region", { name: "Pregunta de la reunión" });
+    expect(within(panel).getByText("¿Por qué Rust?")).toBeInTheDocument();
+    expect(within(panel).getByText("Por seguridad de memoria.")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: /Retomar guion/ }));
+    expect(api.hybridControl).toHaveBeenCalledWith({ action: "resume" });
   });
 });
