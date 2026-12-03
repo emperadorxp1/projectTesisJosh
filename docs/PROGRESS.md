@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** **Fase 8 — MVP release** (en curso, D-032, D-033). Fases 0–7 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
-- **Rama:** `fase-8-mvp-release` (local, sin push). La fase 7 está fusionada en `main` (PR #6). Instaladores estables de la fase 7 copiados en el Escritorio (`MeetingCopilot-fase7-estable`).
+- **Fase activa:** ninguna. Fases 0–8 completadas; la 2, la 3 y la 8 con validaciones reales diferidas (D-020, D-022, D-034). Siguiente: **Fase 9 — Documentos y RAG**.
+- **Rama:** `fase-8-mvp-release` (cerrada; PR a `main`). Instaladores estables de la fase 7 copiados en el Escritorio (`MeetingCopilot-fase7-estable`).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -37,12 +37,7 @@
 
 ## Siguiente paso
 
-1. Pruebas manuales del usuario (después de su exposición):
-   - instalar el NSIS nuevo en limpio;
-   - comprobar Ajustes → Privacidad y datos, el aviso de audio y los avisos de atajos;
-   - desinstalar marcando «borrar datos».
-2. Sesión real de 60 min (exposición con preguntas, Zoom o vídeo largo) y revisar en el log las líneas «recursos del proceso», «estado de captura» y «primer texto de la respuesta».
-3. Con eso, `/close-phase`.
+1. `/next-phase 9`: documentos y RAG. El usuario quiere que el asistente responda a partir de su tesis (.docx); incluir el guion del teleprompter como fuente (D-029).
 
 ## Bloqueos
 

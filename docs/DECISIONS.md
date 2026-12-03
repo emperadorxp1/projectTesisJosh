@@ -453,3 +453,21 @@ Todo queda en el log (ahora también a archivo), sin contenido.
 **Plan de ajuste:**
 - **Primera respuesta.** Si la medición real supera 4 s, el ajuste previsto es empezar la respuesta en paralelo a la clasificación cuando la intervención tiene «¿?» o empieza por una palabra interrogativa, y descartarla si la clasificación dice que no es pregunta. Ahorra la clasificación (~1–2 s) a cambio de algunas respuestas descartadas, con un coste en tokens que hay que medir. No se aplica sin medir antes con una reunión real, porque toca la lógica que ya validó el usuario.
 - **Transcripción con dos fuentes.** Si la medición real lo confirma, probar en el modo híbrido turnos normales para el audio remoto y cortos solo para el micrófono. Hoy `TurnConfig` es uno por captura.
+
+## D-034 — Cierre de la fase 8 con validaciones reales diferidas · 2026-12-03 · Estado: Aceptada
+**Contexto:** el usuario pidió cerrar la fase después de su exposición. Las pruebas manuales del instalador y la sesión real de 60 min no se han hecho; se aplazan a la prueba final, como en las fases 2 y 3 (D-020, D-022).
+
+**Evidencia:**
+- Tests:
+  - Rust 181 + 2 opt-in, entre ellos `long_session_without_losses`: 57,6 min de audio de dos fuentes, 0 descartes, cola máx. 22,5 %.
+  - Interfaz 74.
+  - fmt, clippy, lint y typecheck sin avisos.
+- `npm run tauri build`: MSI es-ES 5,63 MiB + NSIS 4,22 MiB (español e inglés).
+- El registro a archivo se comprobó en `tauri dev`: se crea en `%LOCALAPPDATA%\dev.meetingcopilot.app\logs` y solo contiene eventos y métricas.
+- Metas de SPEC §9 medidas y documentadas, con plan de ajuste (D-033).
+
+**Diferido (prueba final antes de la entrega):**
+- instalación limpia, sesión completa y desinstalación con «borrar datos»;
+- sesión real de 60 min con CPU y RAM;
+- latencia real de la primera respuesta con varias preguntas;
+- batería E2E de SPEC §10 en Windows (red desconectada, suspensión del equipo, desconexión física de un dispositivo).
