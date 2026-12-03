@@ -392,3 +392,64 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Limitaciones:**
 - En la prueba real hubo una sola pregunta, así que la cola de varias preguntas solo se probó en simulación.
 - No hay medidores ni aviso de «no llega audio de la reunión» en la tarjeta ni en el teleprompter (mejora propuesta para la fase 8).
+
+## D-032 — Privacidad, registro a archivo, borrado de datos, atajos e instalador (fase 8) · 2026-12-03 · Estado: Aceptada
+**Contexto:** SPEC §7 y §8 piden historial opcional con retención y borrado, mostrar el proveedor y los datos transferidos, logs sin contenido y atajos validados contra colisiones. La fase 8 también pide un instalador de Windows.
+
+**Decisión:**
+- **Sin historial (decisión del usuario).** Nada de la reunión (audio, transcripciones, preguntas, respuestas) se persiste nunca, así que no hacen falta retención ni borrado por sesión. Las tablas `sessions`, `transcript_segments`, `questions` y `answers` de SPEC §7 quedan sin implementar. Si algún día se pide historial, será opt-in, como dice la SPEC.
+- **«Borrar todos mis datos»** (Ajustes → Privacidad y datos), con el comando `delete_all_data`:
+  - exige escribir `BORRAR`, comprobado en la interfaz y en el backend;
+  - detiene la captura y la sesión híbrida;
+  - borra guiones, ajustes y posiciones;
+  - borra la clave del Administrador de credenciales;
+  - limpia la memoria del asistente;
+  - devuelve a sus valores por defecto las preferencias en memoria.
+- **Proveedor y datos transferidos:** la tarjeta «Privacidad y datos» (`get_privacy_info`) explica qué se envía a OpenAI y con qué modelos (tramos de audio con voz para transcribir; texto reciente para clasificar, resumir y responder, con `store: false`), qué se guarda en el equipo (con las rutas reales) y qué no se guarda nunca. Recomienda revisar la política de retención de OpenAI antes de tratar información sensible.
+- **Logs:**
+  - Ahora también se escriben a archivo, en `%LOCALAPPDATA%\dev.meetingcopilot.app\logs\meeting-copilot.log` (la carpeta `app_log_dir` de Tauri). Hace falta para la QA de la versión instalada, que no tiene consola.
+  - Si el archivo pasa de 5 MB al arrancar, se rota a `.old`. Sin crates nuevos.
+  - Revisión: ningún `tracing` registra transcripciones, preguntas ni respuestas.
+  - **Hallazgo corregido:** con una clave errónea, el mensaje de error de OpenAI cita parte de la clave, y el cliente de respuestas lo mostraba y registraba sin `redact`. Ahora se redacta; hay un test.
+- **Atajos:** se avisa de los usos conocidos de cada combinación en Zoom y Teams para Windows, según su documentación oficial (Zoom KB0067050; Microsoft «Keyboard shortcuts for Microsoft Teams»):
+  - Ctrl+Shift+T: Teams fija una ventana encima; Zoom Phone transfiere una llamada.
+  - Ctrl+Shift+A: Teams acepta una videollamada o una pantalla compartida; Zoom Phone acepta una llamada entrante.
+  - Ctrl+Shift+R: Teams abre el chat de la reunión desde la notificación.
+  - Los valores por defecto no cambian (D-023). El aviso explica que, mientras el atajo esté activo en esta app, la otra no lo recibe. La página de atajos de Google Meet no se pudo verificar.
+- **Avisos de audio:**
+  - medidores de micrófono y reunión en la tarjeta híbrida;
+  - aviso «Todavía no llega sonido de la reunión…» en Captura, en la tarjeta híbrida y en el teleprompter, cuando el audio remoto lleva 15 s en silencio sin haber sonado nunca en la sesión. Después no se insiste, porque en una exposición la reunión calla mucho rato.
+- **Instalador:**
+  - NSIS en español e inglés (según el idioma del sistema); MSI en `es-ES`;
+  - `publisher`, `copyright`, descripciones y categoría `Productivity`;
+  - el desinstalador NSIS ofrece borrar los datos de la app (`%APPDATA%\<id>` y `%LOCALAPPDATA%\<id>`);
+  - la clave del Administrador de credenciales no la borra el desinstalador: para eso está «Borrar todos mis datos».
+
+**Consecuencias:** SPEC §7 queda cubierta sin historial. Lo que falta del instalador es la verificación manual: instalación limpia, sesión y desinstalación.
+
+## D-033 — Metas de SPEC §9: medición y plan de ajuste (fase 8) · 2026-12-03 · Estado: Aceptada
+**Instrumentación:**
+- latencias de transcripción (primer texto y final, p50/p95);
+- clasificación;
+- primer texto de la respuesta desde el final de la intervención, también en el modo híbrido (antes se medía desde que se pedía);
+- colas y descartes;
+- **CPU y RAM del proceso** cada minuto mientras hay captura.
+
+Todo queda en el log (ahora también a archivo), sin contenido.
+
+**Resultados (equipo del usuario, Windows 11, red doméstica):**
+
+| Métrica (SPEC §9) | Meta | Medido | Estado |
+|---|---|---|---|
+| Transcripción parcial | p95 ≤ 2 s | Micrófono: p95 1,74 s (fase 3). Prueba híbrida: micrófono p95 2,21 s, remoto p95 2,13 s (turnos cortos) | Cerca: cumple con turnos normales; con dos fuentes y turnos cortos, ~0,2 s por encima |
+| Primera respuesta visible | p95 ≤ 4 s desde el final de la pregunta | Corpus: clasificación p50 1,0 s / p95 1,4 s y primer texto 1,2–1,8 s, unos 3 s en total. Prueba híbrida: 2,3 + 2,6 ≈ 4,9 s (n = 1) | No confirmada: falta muestra real |
+| Precisión de detección | ≥ 90 % | precisión 1,00 y exhaustividad 1,00 (corpus de 45, D-028) | Cumple (corpus pequeño) |
+| Alineación de lectura literal | ≥ 95 % a ±5 palabras | 100 % literal, 99 % combinado (simulado, D-025) | Cumple en simulación; la prueba real fue cualitativa |
+| Silencio / voz remota | sin avance indebido | Tests y prueba real: la voz remota no mueve el cursor (D-026) | Cumple |
+| Sesión prolongada | 60 min sin crash ni colas crecientes | Simulada: 57,6 min de audio de dos fuentes a 60× (test `long_session_without_losses`): 0 descartes, 0 huecos, cola máx. 22,5 %, dispositivos liberados. Real: 4 min (fase 2) | Pendiente la sesión real de 60 min (con métricas de CPU y RAM) |
+| Desconexión | aviso, reintentos acotados, recuperación | Tests con fallos simulados; cambio de dispositivo predeterminado reabierto solo en la prueba real de la fase 7 | Pendientes: red desconectada y desconexión física |
+| Privacidad | sin audio ni claves o transcripciones en logs | Revisión de logs, `redact` en errores del proveedor (D-032) | Cumple |
+
+**Plan de ajuste:**
+- **Primera respuesta.** Si la medición real supera 4 s, el ajuste previsto es empezar la respuesta en paralelo a la clasificación cuando la intervención tiene «¿?» o empieza por una palabra interrogativa, y descartarla si la clasificación dice que no es pregunta. Ahorra la clasificación (~1–2 s) a cambio de algunas respuestas descartadas, con un coste en tokens que hay que medir. No se aplica sin medir antes con una reunión real, porque toca la lógica que ya validó el usuario.
+- **Transcripción con dos fuentes.** Si la medición real lo confirma, probar en el modo híbrido turnos normales para el audio remoto y cortos solo para el micrófono. Hoy `TurnConfig` es uno por captura.
