@@ -1,11 +1,12 @@
 //! Comandos IPC del asistente de preguntas (SPEC §6). La clave de OpenAI se lee aquí y solo la
 //! usa el adaptador; la interfaz nunca la recibe.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
+use crate::application::assistant::service::AssistantService;
 use crate::commands::blocking;
 use crate::domain::assistant::AssistantPrefs;
 use crate::domain::ports::{LanguageModel, Provider};
@@ -23,31 +24,64 @@ pub struct AssistantStatus {
     pub reason: Option<String>,
 }
 
+fn key_fingerprint(key: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut h);
+    h.finish()
+}
+
+/// Huella de la clave con la que se creó el cliente actual (para no recrearlo en cada llamada).
+static INSTALLED: Mutex<Option<u64>> = Mutex::new(None);
+
+/// Instala (o quita) el cliente de OpenAI. Debe llamarse fuera de un contexto async: el cliente
+/// HTTP bloqueante crea y destruye su propio runtime, y tokio no permite hacerlo dentro de otro
+/// (la app se caía al iniciar la captura).
+pub(crate) fn install_llm(assistant: &AssistantService, key: Option<String>) -> AppResult<()> {
+    let mut installed = INSTALLED.lock().unwrap_or_else(|p| p.into_inner());
+    let fingerprint = key.as_deref().map(key_fingerprint);
+    if fingerprint.is_some() && *installed == fingerprint && assistant.has_llm() {
+        return Ok(());
+    }
+    let llm = match key {
+        Some(key) => Some(Arc::new(
+            OpenAiLanguageModel::new(key).map_err(|e| AppError::Internal(e.message))?,
+        ) as Arc<dyn LanguageModel>),
+        None => None,
+    };
+    // El cliente anterior se suelta aquí, también fuera del contexto async.
+    assistant.set_llm(llm);
+    *installed = fingerprint;
+    Ok(())
+}
+
 /// Configura el modelo de lenguaje según el modo demo y la clave guardada.
 pub(crate) async fn refresh_llm(state: &AppState) -> AppResult<AssistantStatus> {
     let settings = state.settings.load().await?;
-    if settings.demo_mode {
-        state.assistant.set_llm(None);
-        return Ok(AssistantStatus {
-            available: false,
-            reason: Some("modo demo activo: desactívalo en Ajustes para usar la IA".into()),
-        });
-    }
     let secrets = state.secrets.clone();
-    let Some(key) = blocking(move || secrets.get(Provider::OpenAi)).await? else {
-        state.assistant.set_llm(None);
-        return Ok(AssistantStatus {
-            available: false,
-            reason: Some("guarda la clave de OpenAI en Ajustes".into()),
-        });
+    let assistant = state.assistant.clone();
+    let demo = settings.demo_mode;
+    let has_key = blocking(move || {
+        let key = if demo {
+            None
+        } else {
+            secrets.get(Provider::OpenAi)?
+        };
+        let has_key = key.is_some();
+        install_llm(&assistant, key)?;
+        Ok(has_key)
+    })
+    .await?;
+    let reason = if demo {
+        Some("modo demo activo: desactívalo en Ajustes para usar la IA".to_string())
+    } else if !has_key {
+        Some("guarda la clave de OpenAI en Ajustes".to_string())
+    } else {
+        None
     };
-    let llm = OpenAiLanguageModel::new(key).map_err(|e| AppError::Internal(e.message))?;
-    state
-        .assistant
-        .set_llm(Some(Arc::new(llm) as Arc<dyn LanguageModel>));
     Ok(AssistantStatus {
-        available: true,
-        reason: None,
+        available: reason.is_none(),
+        reason,
     })
 }
 
@@ -103,4 +137,37 @@ pub fn cancel_answer(state: State<'_, AppState>, question_id: u64) {
 #[tauri::command]
 pub fn clear_assistant(state: State<'_, AppState>) {
     state.assistant.clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ports::EventSink;
+
+    struct Null;
+    impl EventSink for Null {
+        fn emit(&self, _: &crate::domain::events::EventEnvelope) {}
+    }
+
+    /// Regresión: crear y soltar el cliente desde un comando async hacía caer la app.
+    #[test]
+    fn installing_the_client_from_blocking_tasks_does_not_panic() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let assistant = Arc::new(AssistantService::new(Arc::new(Null)));
+        rt.block_on(async {
+            let a = assistant.clone();
+            tokio::task::spawn_blocking(move || {
+                install_llm(&a, Some("sk-test-1".into())).unwrap();
+                install_llm(&a, Some("sk-test-1".into())).unwrap();
+                install_llm(&a, Some("sk-test-2".into())).unwrap();
+                install_llm(&a, None).unwrap();
+            })
+            .await
+            .unwrap();
+        });
+        assert!(!assistant.has_llm());
+    }
 }
