@@ -74,8 +74,10 @@ pub async fn save_assistant_prefs(
     Ok(prefs)
 }
 
+/// Async a propósito: en Windows, crear una ventana desde un comando síncrono (hilo principal)
+/// bloquea la aplicación (la ventana nueva queda en blanco).
 #[tauri::command]
-pub fn open_assistant(app: AppHandle) -> AppResult<()> {
+pub async fn open_assistant(app: AppHandle) -> AppResult<()> {
     windows::show_assistant(&app)
 }
 
