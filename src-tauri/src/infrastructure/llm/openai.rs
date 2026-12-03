@@ -110,7 +110,12 @@ pub fn map_http_error(status: u16, body: &str) -> LlmError {
         format!("{msg} (HTTP {status})")
     } else {
         // Se acota: puede citar parámetros (p. ej. un modelo inexistente), nunca la conversación.
-        let short: String = provider_msg.chars().take(200).collect();
+        // Con una clave errónea, OpenAI cita parte de ella: se redacta antes de mostrarla o
+        // registrarla.
+        let short: String = crate::logging::redact(&provider_msg)
+            .chars()
+            .take(200)
+            .collect();
         format!("{msg} (HTTP {status}): {short}")
     };
     LlmError::new(kind, message)
@@ -329,6 +334,12 @@ mod tests {
         assert!(e.message.contains("Rate limit reached"));
         assert_eq!(map_http_error(503, "x").kind, LlmErrorKind::Server);
         assert_eq!(map_http_error(400, "{}").kind, LlmErrorKind::Invalid);
+        let e = map_http_error(
+            401,
+            r#"{"error":{"message":"Incorrect API key provided: sk-proj-AbCdEf123. You can find your API key at https://platform.openai.com."}}"#,
+        );
+        assert!(!e.message.contains("AbCdEf123"), "{}", e.message);
+        assert!(e.message.contains("sk-***"));
     }
 
     #[test]

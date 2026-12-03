@@ -52,7 +52,9 @@ fn load_json<T: serde::de::DeserializeOwned + Default>(settings: &SettingsStore,
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    logging::init();
+    let context = tauri::generate_context!();
+    let log_path = logging::init(logging::log_dir(&context.config().identifier).as_deref());
+    tracing::info!(archivo = log_path.is_some(), "registro iniciado");
     let app = tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -195,7 +197,7 @@ pub fn run() {
             hybrid_commands::get_hybrid_prefs,
             hybrid_commands::save_hybrid_prefs,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error al iniciar la aplicación");
 
     app.run(|handle, event| {
