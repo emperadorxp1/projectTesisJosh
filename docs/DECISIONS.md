@@ -311,3 +311,24 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 **Consecuencias:**
 - La latencia de punta a punta es aproximadamente la suma de transcripción, clasificación (≈ 1 s) y primer texto (≈ 1,5 s). Falta medirla en una reunión real.
 - El corpus es pequeño y lo escribió el propio equipo, así que las cifras son orientativas.
+
+## D-029 — Cierre de la fase 6 · 2026-12-03 · Estado: Aceptada
+**Evidencia:**
+- Tests: Rust 162 + 1 opt-in (reglas, contexto, prompts, adaptador OpenAI con SSE simulado, servicio con modelo simulado, regresión del cliente HTTP). Interfaz 62 (ventana del asistente, store, adopción de sesión).
+- Corpus con OpenAI real (D-028):
+  - precisión 1,00 y exhaustividad 1,00;
+  - primer texto en 1,2–1,8 s;
+  - inyecciones rechazadas.
+- Prueba real del usuario en la app (captura de Zoom y micrófono, ventana del asistente): funciona como se esperaba.
+- `npm run tauri build`: MSI 5,35 MiB + NSIS 3,98 MiB.
+
+**Fallos encontrados en la prueba real y corregidos:**
+1. «Abrir asistente» dejaba la ventana en blanco y bloqueaba la app. En Windows, crear una ventana desde un comando Tauri síncrono (que corre en el hilo principal) produce un interbloqueo. Ahora `open_assistant` es async.
+2. «Iniciar captura» no hacía nada: el cliente bloqueante de `reqwest` se creaba y se soltaba dentro del contexto async de tokio, y la tarea entraba en pánico («Cannot drop a runtime…»). Ahora `install_llm` corre en `spawn_blocking` y solo recrea el cliente si cambia la clave. Hay un test de regresión.
+
+**Petición del usuario aplazada:** responder a partir de documentos propios (la tesis en .docx, cargada antes de la presentación). El usuario decidió seguir el orden del roadmap, así que queda en la **fase 9** (SPEC §5.7). Al empezar esa fase conviene incluir también el guion del teleprompter como fuente.
+
+**Limitaciones:**
+- La latencia de punta a punta (final de la pregunta → primer texto) no se midió en una reunión real.
+- El corpus es pequeño y lo escribió el propio equipo.
+- Sin documentos, las respuestas se basan solo en la conversación y en conocimiento general.

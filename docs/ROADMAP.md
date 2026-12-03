@@ -21,7 +21,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 3 | Transcripción | completada (D-022) |
 | 4 | Teleprompter básico | completada (D-024) |
 | 5 | Teleprompter por voz | completada (D-026) |
-| 6 | Asistente de preguntas | pendiente |
+| 6 | Asistente de preguntas | completada |
 | 7 | Modo híbrido | pendiente |
 | 8 | MVP release | pendiente |
 | 9 | V1.1 — Documentos y RAG | pendiente |
@@ -190,7 +190,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 6 — Asistente de preguntas · Estado: en curso
+## Fase 6 — Asistente de preguntas · Estado: completada
 
 **Objetivo:** detectar preguntas y sugerir respuestas en streaming.
 **Spec relacionada:** SPEC §5.3, §5.4, §6.
@@ -207,8 +207,8 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Ventana del asistente (SPEC §8), atajo Ctrl+Shift+A.
 
 ### Criterios de cierre
-- [ ] Preguntas explícitas e implícitas generan respuesta.
-- [ ] Las no-preguntas no generan respuesta automáticamente.
+- [x] Preguntas explícitas e implícitas generan respuesta (corpus real D-028 y prueba del usuario en la app, D-029).
+- [x] Las no-preguntas no generan respuesta automáticamente (precisión 1,00 en el corpus; prueba del usuario).
 
 ### QA
 - [x] Corpus etiquetado: medir precision/recall (objetivo ≥ 90%); medir latencia de primer token; pruebas de inyección de instrucciones. Con OpenAI real: precisión 1,00, exhaustividad 1,00 (45 intervenciones), primer texto 1,2–1,8 s, inyecciones rechazadas (D-028).
