@@ -146,6 +146,30 @@ pub fn run() {
                         }
                     }
                 })?;
+
+            // QA de sesiones largas: CPU y memoria del proceso cada minuto mientras se captura.
+            let handle = app.handle().clone();
+            std::thread::Builder::new()
+                .name("resource-monitor".into())
+                .spawn(move || {
+                    let Some(mut monitor) = crate::infrastructure::resources::ProcessMonitor::new()
+                    else {
+                        return;
+                    };
+                    loop {
+                        std::thread::sleep(Duration::from_secs(60));
+                        let capturing = handle.state::<AppState>().capture.is_running();
+                        if let Some(s) = monitor.sample()
+                            && capturing
+                        {
+                            tracing::info!(
+                                cpu_pct = format!("{:.1}", s.cpu_pct),
+                                ram_mib = format!("{:.0}", s.rss_mib),
+                                "recursos del proceso"
+                            );
+                        }
+                    }
+                })?;
             Ok(())
         })
         .on_window_event(|window, event| {
