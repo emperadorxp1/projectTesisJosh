@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** **Fase 5 — Teleprompter por voz** (en curso). Fases 0–4 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
-- **Rama:** `fase-5-teleprompter-voz` (sale de `main` con la fase 4, PR #3).
+- **Fase activa:** ninguna. Fases 0–5 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 6 — Asistente de preguntas**.
+- **Rama:** `fase-5-teleprompter-voz` subida a GitHub; falta el pull request a `main`.
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -18,22 +18,17 @@
 
 - **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 4 integrada en `main` (PR #3).
-  - Fase 5 implementada (D-025):
-    - normalización con números;
-    - alineador por palabras;
-    - seguidor con histéresis, saltos confirmados, búsqueda ampliada y resincronización;
-    - solo `local_mic` mueve el cursor;
-    - modo voz activado desde el teleprompter con consentimiento y turnos cortos.
-  - Batería de regresión simulada: 96,8–100 % a ±5 palabras.
-- **Comandos ejecutados / resultados:**
-  - `cargo fmt` y `clippy -D warnings` OK; `cargo test` 134 OK + 1 ignorado.
-  - `npm run lint/typecheck` OK; `npm test` 53 OK.
+  - Fase 5 cerrada (D-025, D-026). El usuario la probó con el micrófono real: seguimiento, resincronización, la voz remota no mueve el texto y el micrófono se apaga al salir.
+  - Corrección: estados «Micrófono detenido» y «Buscando tu posición…» en el teleprompter.
+- **Comandos ejecutados / resultados (cierre):**
+  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 134 OK + 1 ignorado.
+  - `npm run lint` / `typecheck` OK; `npm test` 53 OK.
+  - `npm run tauri build`: MSI 4,89 MiB + NSIS 3,63 MiB.
 
 ## Siguiente paso
 
-1. Usuario: prueba real del modo voz (modo demo desactivado, clave de OpenAI): leer el guion en voz alta, con pausas, saltándose una frase, repitiendo e improvisando; y comprobar que el audio de la reunión no mueve el cursor.
-2. `/close-phase 5`.
+1. Pull request `fase-5-teleprompter-voz` → `main` y merge (comprobar la CI).
+2. `/next-phase` → Fase 6.
 
 ## Bloqueos
 
@@ -41,7 +36,7 @@
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
 
-- Fase 5 (D-025): seguimiento por voz leyendo de verdad (≥ 95 % a ±5 palabras) y voz remota que no mueve el cursor.
+- Fase 5 (D-026, opcional): medir en una lectura real el porcentaje de puntos de control a ±5 palabras (la prueba real fue cualitativa).
 
 - Fase 2 (D-020):
   - captura de 15 min con Zoom y micrófono sin crecimiento de colas (evidencia parcial: 4 min, cola máx. 0,4 %, 0 descartes);

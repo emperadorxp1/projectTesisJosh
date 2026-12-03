@@ -226,3 +226,21 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 | Todo combinado | 99,0 % | 16 |
 
 **Consecuencias:** los umbrales son hipótesis ajustadas con lecturas simuladas; falta validarlos leyendo de verdad con el micrófono. Las omisiones son el caso más débil: tras un salto pueden pasar varios turnos hasta recuperar la posición, sobre todo con frases que se repiten en el guion. El seguimiento de paráfrasis queda fuera del alcance (SPEC §5.5).
+
+## D-026 — Cierre de la fase 5 · 2026-12-03 · Estado: Aceptada
+**Evidencia:**
+- Tests: Rust 134 (normalización, alineador, seguidor, servicio con `VoiceFeed` y batería de regresión). Interfaz 53 (modo voz con consentimiento, resincronización, estados de micrófono).
+- Batería simulada: 96,8–100 % a ±5 palabras (D-025).
+- Prueba real del usuario con micrófono y OpenAI:
+  - el texto sigue la lectura;
+  - «Resincronizar» salta a la parte leída;
+  - la voz de un vídeo o de Zoom no mueve el texto;
+  - al salir del modo voz o cerrar el teleprompter, el micrófono se apaga.
+- `npm run tauri build`: MSI 4,89 MiB + NSIS 3,63 MiB.
+
+**Hallazgo corregido:** tras pulsar «Detener» en el indicador, el teleprompter seguía en modo voz sin decir que el micrófono estaba apagado, y «Resincronizar» parecía no funcionar. Ahora el estado lleva `listening` (lo informa `VoiceFeed` a partir de `session_status`) y `searching`. La interfaz muestra «Micrófono detenido» con «Volver a escuchar», y «Buscando tu posición…» durante la resincronización.
+
+**Limitaciones:**
+- En la prueba real no se midió el porcentaje de puntos de control; el ≥ 95 % es de la batería simulada.
+- El modo voz usa el micrófono predeterminado del sistema.
+- Si la ventana del teleprompter se abre con una captura ya en marcha, `listening` no se conoce hasta el siguiente cambio de estado de la captura.

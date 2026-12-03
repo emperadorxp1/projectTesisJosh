@@ -20,7 +20,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 2 | Audio | completada (D-020) |
 | 3 | Transcripción | completada (D-022) |
 | 4 | Teleprompter básico | completada (D-024) |
-| 5 | Teleprompter por voz | en curso |
+| 5 | Teleprompter por voz | completada (D-026) |
 | 6 | Asistente de preguntas | pendiente |
 | 7 | Modo híbrido | pendiente |
 | 8 | MVP release | pendiente |
@@ -167,10 +167,10 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 5 — Teleprompter por voz · Estado: en curso
+## Fase 5 — Teleprompter por voz · Estado: completada
 
 **Objetivo:** seguimiento determinista de la lectura.
-**Spec relacionada:** SPEC §5.5 (algoritmo de seguimiento por voz). Decisiones: D-025.
+**Spec relacionada:** SPEC §5.5 (algoritmo de seguimiento por voz). Decisiones: D-025, D-026.
 
 ### Tareas
 - [x] Tokenización con mapa a offsets originales y normalización (mayúsculas, puntuación, acentos, números). `application/voice/normalize.rs`, con números en español e inglés.
@@ -182,8 +182,8 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Solo el canal `local_mic` mueve el cursor (test `voice_mode_follows_only_the_local_mic`).
 
 ### Criterios de cierre
-- [ ] Pruebas de lectura literal, pausas, omisiones y repeticiones (≥ 95% checkpoints a ±5 palabras como objetivo inicial). (Simulado OK: 96,8–100 % en los 8 escenarios de D-025; falta la validación real leyendo en voz alta.)
-- [ ] La voz remota no mueve el cursor. (Test OK; falta comprobarlo con una captura real.)
+- [x] Pruebas de lectura literal, pausas, omisiones y repeticiones (≥ 95% checkpoints a ±5 palabras como objetivo inicial). Evidencia: batería simulada con 96,8–100 % en los 8 escenarios (D-025), y prueba real del usuario leyendo con el micrófono (sigue la lectura con pausas, frases saltadas y repetidas; resincronización). En la prueba real no se contaron los puntos de control: la evidencia es cualitativa.
+- [x] La voz remota no mueve el cursor. Evidencia: test `voice_mode_follows_only_the_local_mic` y prueba real del usuario con un vídeo o Zoom sonando.
 
 ### QA
 - [x] Batería de regresión del alineador con corpus propio; documentar umbrales elegidos en DECISIONS.md (`voice/corpus.rs`, D-025).
