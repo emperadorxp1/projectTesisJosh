@@ -4,14 +4,23 @@ use std::sync::{Arc, Mutex};
 
 use crate::application::capture_controller::CaptureController;
 use crate::application::demo_session::DemoSession;
+use crate::application::teleprompter_service::TeleprompterService;
 use crate::domain::ports::SecretStore;
-use crate::infrastructure::persistence::SettingsStore;
+use crate::domain::teleprompter::{DisplayPrefs, ShortcutConfig};
+use crate::infrastructure::persistence::{ScriptStore, SettingsStore};
+use crate::shortcuts::ShortcutRegistry;
 
 pub struct AppState {
     pub settings: SettingsStore,
+    pub scripts: ScriptStore,
     pub secrets: Arc<dyn SecretStore>,
     /// Sesión de demo activa (como máximo una).
     pub demo: Mutex<Option<DemoSession>>,
     /// Captura de audio real (como máximo una; excluyente con la demo).
     pub capture: Arc<CaptureController>,
+    /// Teleprompter: un guion abierto a la vez, estado canónico.
+    pub teleprompter: Arc<TeleprompterService>,
+    pub display: Mutex<DisplayPrefs>,
+    pub shortcut_config: Mutex<ShortcutConfig>,
+    pub shortcuts: ShortcutRegistry,
 }
