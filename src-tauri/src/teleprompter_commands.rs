@@ -4,9 +4,14 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::application::teleprompter_service::SavedPosition;
+use crate::audio::turns::TurnConfig;
+use crate::commands::{blocking, start_capture};
+use crate::domain::audio::{CaptureConfig, MicTarget, TranscribeTargets};
+use crate::domain::ports::Provider;
 use crate::domain::script::{Script, ScriptDraft, ScriptSummary, words};
 use crate::domain::teleprompter::{
-    DisplayPrefs, ShortcutAction, ShortcutConfig, TeleprompterAction, TeleprompterState,
+    DisplayPrefs, ShortcutAction, ShortcutConfig, TeleprompterAction, TeleprompterMode,
+    TeleprompterState,
 };
 use crate::error::{AppError, AppResult};
 use crate::infrastructure::persistence::SettingsStore;
@@ -75,11 +80,120 @@ async fn saved_position(settings: &SettingsStore, script_id: &str) -> Option<Sav
     serde_json::from_str(&raw).ok()
 }
 
+/// Turnos del micrófono en modo voz: cierre con 0,5 s de silencio y corte en la primera pausa
+/// breve a partir de 3 s de voz, para que el cursor avance a menudo (D-025).
+pub fn voice_turns() -> TurnConfig {
+    TurnConfig {
+        hangover_ms: 500,
+        min_turn_ms: 600,
+        max_gap_ms: 1_500,
+        max_turn_ms: 3_000,
+        soft_cut_ms: 200,
+        hard_extra_ms: 2_000,
+        ..TurnConfig::default()
+    }
+}
+
+/// Detiene la captura que inició el modo voz, si sigue activa.
+async fn stop_voice_capture(state: &AppState) {
+    let Ok(id) = lock(&state.voice_session).map(|mut v| v.take()) else {
+        return;
+    };
+    if let Some(id) = id {
+        let c = state.capture.clone();
+        if let Err(e) = blocking(move || c.stop(&id)).await {
+            tracing::info!("la captura del modo voz ya estaba detenida: {e}");
+        }
+    }
+}
+
+/// Al cerrar el teleprompter: apaga el micrófono del modo voz y vuelve al modo manual.
+pub async fn leave_voice_mode(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    stop_voice_capture(&state).await;
+    if state
+        .teleprompter
+        .state()
+        .is_some_and(|s| s.mode == TeleprompterMode::Voice)
+    {
+        let _ = control(
+            &state,
+            &TeleprompterAction::SetMode {
+                mode: TeleprompterMode::Manual,
+            },
+        )
+        .await;
+    }
+}
+
+/// Activa el modo voz: exige consentimiento y OpenAI disponible. Si ya hay una captura en curso
+/// (pestaña Captura), se usa esa; si no, se captura solo el micrófono predeterminado.
+#[tauri::command]
+pub async fn start_voice_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    consent: bool,
+) -> AppResult<TeleprompterState> {
+    if state.teleprompter.state().is_none() {
+        return Err(AppError::Validation(
+            "abre un guion en el teleprompter".into(),
+        ));
+    }
+    if !consent {
+        return Err(AppError::Validation(
+            "hace falta tu consentimiento para usar el micrófono".into(),
+        ));
+    }
+    let settings = state.settings.load().await?;
+    if settings.demo_mode {
+        return Err(AppError::Validation(
+            "el modo voz transcribe con OpenAI: desactiva el modo demo en Ajustes".into(),
+        ));
+    }
+    if !state.capture.is_running() {
+        let secrets = state.secrets.clone();
+        let has_key = blocking(move || secrets.get(Provider::OpenAi))
+            .await?
+            .is_some();
+        if !has_key {
+            return Err(AppError::Validation(
+                "falta la clave de OpenAI: guárdala en Ajustes".into(),
+            ));
+        }
+        let config = CaptureConfig {
+            mic: Some(MicTarget { device_id: None }),
+            remote: None,
+            consent,
+            transcribe: TranscribeTargets {
+                mic: true,
+                remote: false,
+            },
+        };
+        let id = start_capture(app.clone(), &state, config, Some(voice_turns())).await?;
+        *lock(&state.voice_session)? = Some(id);
+        tracing::info!("modo voz: captura del micrófono iniciada");
+    }
+    control(
+        &state,
+        &TeleprompterAction::SetMode {
+            mode: TeleprompterMode::Voice,
+        },
+    )
+    .await?;
+    control(&state, &TeleprompterAction::Start).await
+}
+
 /// Aplica una acción y guarda la posición si la lectura quedó parada.
+/// Salir del modo voz detiene la captura que este inició.
 pub async fn control(
     state: &AppState,
     action: &TeleprompterAction,
 ) -> AppResult<TeleprompterState> {
+    if let TeleprompterAction::SetMode { mode } = action
+        && *mode != TeleprompterMode::Voice
+    {
+        stop_voice_capture(state).await;
+    }
     let (st, save) = state.teleprompter.control(action)?;
     if let Some(save) = save {
         persist_position(&state.settings, save).await;
