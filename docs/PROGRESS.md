@@ -4,37 +4,44 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–4 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 5 — Teleprompter por voz**.
-- **Rama:** `fase-4-teleprompter` subida a GitHub; falta el pull request a `main` (lo hace el usuario).
+- **Fase activa:** **Fase 5 — Teleprompter por voz** (en curso). Fases 0–4 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
+- **Rama:** `fase-5-teleprompter-voz` (sale de `main` con la fase 4, PR #3).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
   - Transcripción: `application/transcription` e `infrastructure/transcription`.
   - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
+  - Voz: `application/voice` (normalización, alineador, seguidor, batería `corpus.rs`).
   - UI: pestañas Captura y Guion; ventana del teleprompter en `src/features/teleprompter`.
 
 ## Última sesión
 
 - **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 4 cerrada (D-023, D-024).
-  - El usuario la probó en la app: sin conexión, temporizado con pausa, atajos globales y posición al reabrir.
-  - Arreglo de Ctrl+Shift+P tras reabrir el teleprompter, confirmado por el usuario.
-- **Comandos ejecutados / resultados (cierre):**
-  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 114 OK + 1 ignorado.
-  - `npm run lint` / `typecheck` OK; `npm test` 50 OK.
-  - `npm run tauri build`: MSI 4,76 MiB + NSIS 3,52 MiB.
+  - Fase 4 integrada en `main` (PR #3).
+  - Fase 5 implementada (D-025):
+    - normalización con números;
+    - alineador por palabras;
+    - seguidor con histéresis, saltos confirmados, búsqueda ampliada y resincronización;
+    - solo `local_mic` mueve el cursor;
+    - modo voz activado desde el teleprompter con consentimiento y turnos cortos.
+  - Batería de regresión simulada: 96,8–100 % a ±5 palabras.
+- **Comandos ejecutados / resultados:**
+  - `cargo fmt` y `clippy -D warnings` OK; `cargo test` 134 OK + 1 ignorado.
+  - `npm run lint/typecheck` OK; `npm test` 53 OK.
 
 ## Siguiente paso
 
-1. Usuario: pull request `fase-4-teleprompter` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 5.
+1. Usuario: prueba real del modo voz (modo demo desactivado, clave de OpenAI): leer el guion en voz alta, con pausas, saltándose una frase, repitiendo e improvisando; y comprobar que el audio de la reunión no mueve el cursor.
+2. `/close-phase 5`.
 
 ## Bloqueos
 
 - Ninguno.
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
+
+- Fase 5 (D-025): seguimiento por voz leyendo de verdad (≥ 95 % a ±5 palabras) y voz remota que no mueve el cursor.
 
 - Fase 2 (D-020):
   - captura de 15 min con Zoom y micrófono sin crecimiento de colas (evidencia parcial: 4 min, cola máx. 0,4 %, 0 descartes);

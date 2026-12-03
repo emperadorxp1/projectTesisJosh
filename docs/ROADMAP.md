@@ -20,7 +20,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 2 | Audio | completada (D-020) |
 | 3 | Transcripción | completada (D-022) |
 | 4 | Teleprompter básico | completada (D-024) |
-| 5 | Teleprompter por voz | pendiente |
+| 5 | Teleprompter por voz | en curso |
 | 6 | Asistente de preguntas | pendiente |
 | 7 | Modo híbrido | pendiente |
 | 8 | MVP release | pendiente |
@@ -167,26 +167,26 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 5 — Teleprompter por voz · Estado: pendiente
+## Fase 5 — Teleprompter por voz · Estado: en curso
 
 **Objetivo:** seguimiento determinista de la lectura.
-**Spec relacionada:** SPEC §5.5 (algoritmo de seguimiento por voz).
+**Spec relacionada:** SPEC §5.5 (algoritmo de seguimiento por voz). Decisiones: D-025.
 
 ### Tareas
-- [ ] Tokenización con mapa a offsets originales y normalización (mayúsculas, puntuación, acentos, números).
-- [ ] Alineador por distancia de edición a nivel de palabra en ventana alrededor del cursor.
-- [ ] Puntuación por similitud, longitud, continuidad y distancia; penalización de repeticiones ambiguas.
-- [ ] Histéresis y umbral de confianza; mantener cursor en silencio/improvisación.
-- [ ] Resincronización explícita y búsqueda ampliada tras fallos.
-- [ ] Evento `script_position_changed`; resaltado y desplazamiento a la línea de lectura en React.
-- [ ] Solo el canal `local_mic` mueve el cursor.
+- [x] Tokenización con mapa a offsets originales y normalización (mayúsculas, puntuación, acentos, números). `application/voice/normalize.rs`, con números en español e inglés.
+- [x] Alineador por distancia de edición a nivel de palabra en ventana alrededor del cursor. `aligner.rs` (Smith-Waterman con similitud de Levenshtein).
+- [x] Puntuación por similitud, longitud, continuidad y distancia; penalización de repeticiones ambiguas.
+- [x] Histéresis y umbral de confianza; mantener cursor en silencio/improvisación.
+- [x] Resincronización explícita y búsqueda ampliada tras fallos.
+- [x] Evento `script_position_changed` (con `confidence`); resaltado y desplazamiento a la línea de lectura en React (transición suave en modo voz).
+- [x] Solo el canal `local_mic` mueve el cursor (test `voice_mode_follows_only_the_local_mic`).
 
 ### Criterios de cierre
-- [ ] Pruebas de lectura literal, pausas, omisiones y repeticiones (≥ 95% checkpoints a ±5 palabras como objetivo inicial).
-- [ ] La voz remota no mueve el cursor.
+- [ ] Pruebas de lectura literal, pausas, omisiones y repeticiones (≥ 95% checkpoints a ±5 palabras como objetivo inicial). (Simulado OK: 96,8–100 % en los 8 escenarios de D-025; falta la validación real leyendo en voz alta.)
+- [ ] La voz remota no mueve el cursor. (Test OK; falta comprobarlo con una captura real.)
 
 ### QA
-- [ ] Batería de regresión del alineador con corpus propio; documentar umbrales elegidos en DECISIONS.md.
+- [x] Batería de regresión del alineador con corpus propio; documentar umbrales elegidos en DECISIONS.md (`voice/corpus.rs`, D-025).
 
 ---
 
