@@ -113,4 +113,24 @@ describe("transcription status", () => {
     expect(s.transcription.remote_audio?.message).toBe("Sin red");
     expect(s.transcription.local_mic?.state).toBe("connected");
   });
+
+  it("adopts a session in progress from transcripts when idle", () => {
+    const s = applyEvent(initialSessionState, {
+      schema_version: 1,
+      session_id: "s9",
+      sequence: 40,
+      type: "transcript_final",
+      payload: { segment_id: "x", source: "remote_audio", start_ms: 0, end_ms: 1, text: "hola" },
+    });
+    expect(s.sessionId).toBe("s9");
+    expect(s.segments).toHaveLength(1);
+    const levelOnly = applyEvent(initialSessionState, {
+      schema_version: 1,
+      session_id: "s9",
+      sequence: 41,
+      type: "session_error",
+      payload: { code: "x", message: "y" },
+    });
+    expect(levelOnly.sessionId).toBeNull();
+  });
 });

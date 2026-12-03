@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
+use crate::application::assistant::service::AssistantFeed;
 use crate::application::demo_session::DemoSession;
 use crate::application::teleprompter_service::VoiceFeed;
 use crate::application::transcription::pipeline::TranscriptionOptions;
@@ -195,10 +196,14 @@ pub(crate) async fn start_capture(
         },
     );
     let c = state.capture.clone();
-    // Las transcripciones del micrófono también llegan al teleprompter (modo voz).
-    let sink = Arc::new(VoiceFeed::new(
-        Arc::new(TauriEventSink::new(app)),
-        state.teleprompter.clone(),
+    // Las transcripciones llegan también al teleprompter (modo voz) y al asistente.
+    crate::assistant_commands::refresh_llm(state).await?;
+    let sink = Arc::new(AssistantFeed::new(
+        Arc::new(VoiceFeed::new(
+            Arc::new(TauriEventSink::new(app)),
+            state.teleprompter.clone(),
+        )),
+        state.assistant.clone(),
     ));
     let id = blocking(move || c.start(sink, &config, factory)).await?;
     tracing::info!("captura iniciada");

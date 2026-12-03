@@ -190,28 +190,28 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 6 — Asistente de preguntas · Estado: pendiente
+## Fase 6 — Asistente de preguntas · Estado: en curso
 
 **Objetivo:** detectar preguntas y sugerir respuestas en streaming.
 **Spec relacionada:** SPEC §5.3, §5.4, §6.
 
 ### Tareas
-- [ ] Segmentación de intervenciones y reglas de candidatura (no depender solo de "¿?").
-- [ ] Clasificación estructurada con IA cuando sea necesario (JSON de SPEC §5.3) y deduplicación.
-- [ ] Ignorar por defecto preguntas del micrófono propio.
-- [ ] Context manager: ventana reciente + resumen acumulativo, con límites de tokens.
-- [ ] `AnswerGenerator` con streaming (`answer_delta`, `answer_completed`), cancelar (`cancel_answer`), reintentar y copiar.
-- [ ] Modo manual (`ask_question`) y selección de intervención.
-- [ ] Indicar base de la respuesta; explicitar incertidumbre; tratar transcripciones como datos no confiables.
-- [ ] IDs por pregunta para descartar respuestas tardías; límites de concurrencia y timeout.
-- [ ] Ventana del asistente (SPEC §8).
+- [x] Segmentación de intervenciones y reglas de candidatura (no depender solo de "¿?") (D-028).
+- [x] Clasificación estructurada con IA cuando sea necesario (JSON de SPEC §5.3) y deduplicación.
+- [x] Ignorar por defecto preguntas del micrófono propio.
+- [x] Context manager: ventana reciente + resumen acumulativo, con límites (en caracteres).
+- [x] `AnswerGenerator` con streaming (`answer_delta`, `answer_completed`), cancelar (`cancel_answer`), reintentar y copiar.
+- [x] Modo manual (`ask_question`) y selección de intervención.
+- [x] Indicar base de la respuesta; explicitar incertidumbre; tratar transcripciones como datos no confiables.
+- [x] IDs por pregunta para descartar respuestas tardías; límites de concurrencia y timeout.
+- [x] Ventana del asistente (SPEC §8), atajo Ctrl+Shift+A.
 
 ### Criterios de cierre
 - [ ] Preguntas explícitas e implícitas generan respuesta.
 - [ ] Las no-preguntas no generan respuesta automáticamente.
 
 ### QA
-- [ ] Corpus etiquetado: medir precision/recall (objetivo ≥ 90%); medir latencia de primer token; pruebas de inyección de instrucciones.
+- [x] Corpus etiquetado: medir precision/recall (objetivo ≥ 90%); medir latencia de primer token; pruebas de inyección de instrucciones. Con OpenAI real: precisión 1,00, exhaustividad 1,00 (45 intervenciones), primer texto 1,2–1,8 s, inyecciones rechazadas (D-028).
 
 ---
 

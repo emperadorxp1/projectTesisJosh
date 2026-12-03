@@ -5,6 +5,7 @@
 //! `audio` contiene primitivas puras (cola, nivel, conversión) compartidas por las capas.
 
 pub mod application;
+pub mod assistant_commands;
 pub mod audio;
 pub mod commands;
 pub mod domain;
@@ -23,9 +24,11 @@ use std::time::Duration;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
+use crate::application::assistant::service::AssistantService;
 use crate::application::capture_controller::CaptureController;
 use crate::application::capture_session::SessionOptions;
 use crate::application::teleprompter_service::TeleprompterService;
+use crate::domain::assistant::AssistantPrefs;
 use crate::domain::teleprompter::{DisplayPrefs, ShortcutConfig};
 use crate::infrastructure::audio::SystemAudioBackend;
 use crate::infrastructure::persistence::{self, ScriptStore, SettingsStore};
@@ -61,7 +64,16 @@ pub fn run() {
             } else {
                 DisplayPrefs::default()
             };
-            let shortcut_config: ShortcutConfig = load_json(&settings, KEY_SHORTCUTS);
+            let shortcut_config: ShortcutConfig =
+                load_json::<ShortcutConfig>(&settings, KEY_SHORTCUTS).with_missing_defaults();
+            let assistant_prefs: AssistantPrefs =
+                load_json(&settings, assistant_commands::KEY_ASSISTANT);
+            let assistant = Arc::new(AssistantService::new(Arc::new(TauriEventSink::new(
+                app.handle().clone(),
+            ))));
+            if assistant_prefs.validate().is_ok() {
+                assistant.set_prefs(assistant_prefs);
+            }
             app.manage(AppState {
                 settings,
                 scripts: ScriptStore::new(pool),
@@ -78,6 +90,7 @@ pub fn run() {
                 shortcut_config: Mutex::new(shortcut_config),
                 shortcuts: ShortcutRegistry::default(),
                 voice_session: Mutex::new(None),
+                assistant,
             });
 
             // Atajos globales, registrados solo desde Rust.
@@ -150,6 +163,14 @@ pub fn run() {
             teleprompter_commands::get_shortcuts,
             teleprompter_commands::save_shortcuts,
             teleprompter_commands::start_voice_mode,
+            assistant_commands::get_assistant_status,
+            assistant_commands::get_assistant_prefs,
+            assistant_commands::save_assistant_prefs,
+            assistant_commands::open_assistant,
+            assistant_commands::ask_question,
+            assistant_commands::retry_answer,
+            assistant_commands::cancel_answer,
+            assistant_commands::clear_assistant,
         ])
         .build(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

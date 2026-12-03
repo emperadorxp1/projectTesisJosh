@@ -2,8 +2,7 @@
 //!
 //! Solo se definen los que ya tienen uso o una forma validada (D-016).
 //! `AudioSource` se materializa como `AudioBackend` + `ActiveCapture` (fase 2).
-//! `QuestionClassifier`, `AnswerGenerator` y `ScriptAligner` se añadirán
-//! en sus fases.
+//! La clasificación y la generación de respuestas (fase 6) comparten `LanguageModel`.
 
 use crate::audio::queue::SampleProducer;
 use crate::domain::audio::{AudioApp, AudioDevices, AudioFrame, SourceSpec, StreamFormat};
@@ -143,4 +142,61 @@ pub trait TranscriptionStream: Send {
     fn commit(&mut self) -> bool;
     /// Eventos recibidos desde la última llamada.
     fn poll(&mut self) -> Vec<StreamEvent>;
+}
+
+/// Petición a un modelo de lenguaje. `instructions` son las del sistema; `input` lleva los
+/// datos (transcripciones como datos no confiables, SPEC §5.4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LlmRequest {
+    pub model: String,
+    pub instructions: String,
+    pub input: String,
+    pub max_output_tokens: u32,
+    /// Esfuerzo de razonamiento (`none`, `low`…); `None` = el del modelo.
+    pub reasoning_effort: Option<String>,
+    /// Salida JSON con esquema estricto: (nombre, esquema).
+    pub json_schema: Option<(String, serde_json::Value)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LlmErrorKind {
+    /// Clave inválida o sin permisos: no se reintenta.
+    Auth,
+    /// Límite de uso o de gasto.
+    RateLimit,
+    Timeout,
+    /// Cancelada por el cliente.
+    Cancelled,
+    /// La respuesta terminó incompleta o con un formato inesperado.
+    Invalid,
+    Network,
+    Server,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LlmError {
+    pub kind: LlmErrorKind,
+    /// Mensaje sin contenido de la conversación.
+    pub message: String,
+}
+
+impl LlmError {
+    pub fn new(kind: LlmErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+/// Modelo de lenguaje (OpenAI Responses API en producción; simulado en tests).
+pub trait LanguageModel: Send + Sync {
+    /// Respuesta completa (clasificación, resumen).
+    fn complete(&self, req: &LlmRequest) -> Result<String, LlmError>;
+    /// Respuesta en streaming: `on_delta` recibe cada fragmento y devuelve `false` para cancelar.
+    fn stream(
+        &self,
+        req: &LlmRequest,
+        on_delta: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<String, LlmError>;
 }

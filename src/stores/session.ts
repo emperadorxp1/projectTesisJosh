@@ -53,8 +53,14 @@ export function applyEvent(state: SessionState, env: EventEnvelope): SessionStat
   // Una nueva sesión empieza con `session_status`; descarta eventos tardíos de sesiones anteriores.
   let base = state;
   if (env.session_id !== state.sessionId) {
-    if (env.type !== "session_status") return state;
-    base = { ...initialSessionState, sessionId: env.session_id };
+    // Una ventana abierta a mitad de sesión (p. ej. el asistente) adopta la sesión en curso.
+    const adopt = state.sessionId === null && env.type.startsWith("transcript_");
+    if (env.type !== "session_status" && !adopt) return state;
+    base = {
+      ...initialSessionState,
+      sessionId: env.session_id,
+      status: adopt ? "running" : initialSessionState.status,
+    };
   } else if (env.sequence <= state.lastSequence) {
     return state; // duplicado o desordenado
   }

@@ -15,6 +15,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   next_section: "Sección siguiente",
   prev_section: "Sección anterior",
   resume: "Retomar la lectura",
+  show_assistant: "Mostrar u ocultar el asistente",
 };
 
 const STATE_LABELS: Record<ShortcutStatus["state"], string> = {

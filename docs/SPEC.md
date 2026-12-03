@@ -281,7 +281,7 @@ Simular preguntas, medir ritmo, pausas, muletillas, cobertura del guion y duraci
 
 ## 6. Contratos internos e IPC
 
-Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator`, `ScriptAligner`, `SessionRepository` y `SecretStore`. Crear adaptadores falsos para tests y demo. Usar tipos serializables y errores estructurados; contratos versionados.
+Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `AnswerGenerator` (ambos sobre el puerto `LanguageModel`, D-028), `ScriptAligner`, `SessionRepository` y `SecretStore`. Crear adaptadores falsos para tests y demo. Usar tipos serializables y errores estructurados; contratos versionados.
 
 | Comando Tauri | Responsabilidad |
 |---|---|
@@ -292,8 +292,10 @@ Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `A
 | `save_script(draft)` | Validar y guardar guion (también `list_scripts`, `get_script`, `delete_script`) |
 | `open_teleprompter(script_id)` | Abrir un guion en la ventana del teleprompter |
 | `teleprompter_control(action)` | Modo (`set_mode`: manual, timed; voice en la fase 5), cursor (`seek`, `step`, secciones), `pause`/`resume`/`restart`, velocidad. Agrupa `set_teleprompter_mode`, `seek_script` y `pause/resume_teleprompter` (D-023) |
-| `ask_question(text)` | Solicitar respuesta manual |
+| `ask_question(text)` | Solicitar respuesta manual (texto escrito o intervención seleccionada) |
 | `cancel_answer(question_id)` | Cancelar generación |
+| `retry_answer(question_id)` | Regenerar la respuesta de una pregunta reciente (fase 6) |
+| `get/save_assistant_prefs`, `get_assistant_status`, `open_assistant`, `clear_assistant` | Preferencias, disponibilidad de la IA, ventana e historial temporal del asistente (fase 6) |
 | `set_provider_secret(provider, secret)` | Guardar credencial de forma segura; jamás devolverla al frontend |
 
 Eventos: `session_status`, `audio_level`, `transcription_status` (añadido en la fase 3, D-021), `transcript_partial`, `transcript_final`, `question_detected`, `answer_delta`, `answer_completed`, `script_position_changed`, `session_error`.

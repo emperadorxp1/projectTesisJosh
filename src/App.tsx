@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
@@ -11,8 +12,6 @@ import { useAppEvents } from "@/hooks/useAppEvents";
 import { commands } from "@/ipc/commands";
 
 const MODES = [
-  { title: "Reunión", description: "Transcripción, preguntas detectadas y respuestas sugeridas.", phase: 6 },
-  { title: "Exposición", description: "Teleprompter manual o temporizado (pestaña Guion). Guiado por voz en la fase 5.", phase: 4 },
   { title: "Híbrido", description: "Exposición con asistencia de preguntas y retorno al guion.", phase: 7 },
 ];
 
@@ -47,6 +46,25 @@ export default function App() {
         </TabsList>
 
         <TabsContent value="home" className="grid gap-4 pt-2 sm:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle>Reunión</CardTitle>
+              <CardDescription>
+                Inicia la captura y abre el asistente: detecta preguntas y sugiere respuestas (Ctrl+Shift+A).
+              </CardDescription>
+              <Button size="sm" className="mt-2 w-fit" onClick={() => void commands.openAssistant()}>
+                Abrir asistente
+              </Button>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Exposición</CardTitle>
+              <CardDescription>
+                Teleprompter manual, temporizado o guiado por voz (pestaña Guion).
+              </CardDescription>
+            </CardHeader>
+          </Card>
           {MODES.map((m) => (
             <Card key={m.title} aria-disabled className="opacity-70">
               <CardHeader>

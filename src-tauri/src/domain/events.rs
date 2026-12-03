@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 
+use crate::domain::assistant::{AnswerCompleted, AnswerDelta, DetectedQuestion};
 use crate::domain::teleprompter::TeleprompterState;
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -83,6 +84,9 @@ pub enum AppEvent {
     AudioLevel(AudioLevel),
     TranscriptionStatus(TranscriptionStatus),
     ScriptPositionChanged(TeleprompterState),
+    QuestionDetected(DetectedQuestion),
+    AnswerDelta(AnswerDelta),
+    AnswerCompleted(AnswerCompleted),
 }
 
 impl AppEvent {
@@ -95,6 +99,9 @@ impl AppEvent {
             AppEvent::SessionError { .. } => "session_error",
             AppEvent::AudioLevel(_) => "audio_level",
             AppEvent::TranscriptionStatus(_) => "transcription_status",
+            AppEvent::QuestionDetected(_) => "question_detected",
+            AppEvent::AnswerDelta(_) => "answer_delta",
+            AppEvent::AnswerCompleted(_) => "answer_completed",
             AppEvent::ScriptPositionChanged(_) => "script_position_changed",
         }
     }
