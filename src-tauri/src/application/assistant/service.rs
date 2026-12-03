@@ -34,6 +34,8 @@ const DEDUP_WINDOW: Duration = Duration::from_secs(180);
 const DEDUP_SIMILARITY: f32 = 0.7;
 const RECENT_QUESTIONS: usize = 20;
 const CLASSIFY_CONTEXT: usize = 4;
+/// Una respuesta pedida en este margen tras detectar la pregunta cuenta como inmediata.
+const IMMEDIATE: Duration = Duration::from_secs(2);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     match m.lock() {
@@ -63,6 +65,8 @@ struct QuestionRecord {
     text: String,
     source: Option<AudioSourceKind>,
     at: Instant,
+    /// Cuándo llegó el final de la intervención (inicio de la latencia de punta a punta).
+    heard: Instant,
 }
 
 struct Shared {
@@ -195,6 +199,7 @@ impl AssistantService {
                 text: text.to_string(),
                 source: None,
                 at: Instant::now(),
+                heard: Instant::now(),
             },
             QuestionOrigin::Manual,
             None,
@@ -205,8 +210,29 @@ impl AssistantService {
         Ok(id)
     }
 
+    /// Responde una pregunta detectada cuyo turno decide otro (modo híbrido). Si se pide justo al
+    /// detectarla, la latencia se mide desde el final de la intervención, como al responder solo;
+    /// si esperó en cola, desde ahora.
+    pub fn answer_detected(&self, question_id: u64) -> AppResult<()> {
+        self.answer_recent(question_id, |q| {
+            if q.at.elapsed() <= IMMEDIATE {
+                q.heard
+            } else {
+                Instant::now()
+            }
+        })
+    }
+
     /// Vuelve a generar la respuesta de una pregunta reciente.
     pub fn retry(&self, question_id: u64) -> AppResult<()> {
+        self.answer_recent(question_id, |_| Instant::now())
+    }
+
+    fn answer_recent(
+        &self,
+        question_id: u64,
+        since: impl Fn(&QuestionRecord) -> Instant,
+    ) -> AppResult<()> {
         if !self.has_llm() {
             return Err(AppError::Validation("la IA no está disponible".into()));
         }
@@ -215,7 +241,8 @@ impl AssistantService {
             .find(|q| q.id == question_id)
             .cloned()
             .ok_or_else(|| AppError::Validation("la pregunta ya no está disponible".into()))?;
-        self.shared.start_answer(q.id, q.text, Instant::now());
+        let since = since(&q);
+        self.shared.start_answer(q.id, q.text, since);
         Ok(())
     }
 
@@ -409,6 +436,7 @@ fn classify(
             text: question.clone(),
             source: Some(utterance.source),
             at: Instant::now(),
+            heard: received,
         },
         QuestionOrigin::Auto,
         Some(c.confidence),
