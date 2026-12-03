@@ -960,4 +960,79 @@ mod tests {
             "nunca más que la capacidad (mono)"
         );
     }
+
+    /// Cuenta bloques sin guardarlos (sesión larga).
+    #[derive(Clone, Default)]
+    struct Counter(Arc<Mutex<CounterState>>);
+    #[derive(Default)]
+    struct CounterState {
+        samples: u64,
+        last_seq: [Option<u64>; 2],
+        gaps: u64,
+        discontinuities: u64,
+    }
+    impl FrameSink for Counter {
+        fn push(&mut self, frame: AudioFrame) {
+            let mut c = self.0.lock().unwrap();
+            c.samples += frame.samples.len() as u64;
+            let i = frame.source as usize;
+            if c.last_seq[i].is_some_and(|l| frame.sequence != l + 1) {
+                c.gaps += 1;
+            }
+            c.last_seq[i] = Some(frame.sequence);
+            c.discontinuities += u64::from(frame.discontinuity);
+        }
+    }
+
+    /// QA de sesión prolongada (SPEC §9): 60 min de audio de dos fuentes a 60× tiempo real con el
+    /// backend simulado (1 min de reloj). Sin pérdidas, colas acotadas y dispositivos liberados.
+    /// Opt-in porque tarda un minuto:
+    /// `cargo test --manifest-path src-tauri/Cargo.toml --release --lib long_session -- --ignored --nocapture`
+    #[test]
+    #[ignore = "sesión larga simulada (1 min de reloj)"]
+    fn long_session_without_losses() {
+        const SPEEDUP: usize = 60;
+        let mut backend = FakeBackend::new();
+        backend.block *= SPEEDUP;
+        let backend = Arc::new(backend);
+        let sink = Arc::new(MemorySink::default());
+        let counter = Counter::default();
+        let c = counter.clone();
+        let session = CaptureSession::start(
+            backend.clone(),
+            sink.clone(),
+            Box::new(move |_, _| Box::new(c)),
+            both(),
+            SessionOptions::default(),
+        )
+        .unwrap();
+        let started = Instant::now();
+        std::thread::sleep(Duration::from_secs(60));
+        session.stop();
+        let wall = started.elapsed();
+
+        assert_eq!(
+            backend.shared.active.load(Ordering::SeqCst),
+            0,
+            "dispositivos liberados"
+        );
+        let levels = sink.levels();
+        let max_fill = levels.iter().map(|l| l.queue_fill).fold(0.0_f32, f32::max);
+        let dropped = levels.iter().map(|l| l.dropped_samples).max().unwrap_or(0);
+        let c = counter.0.lock().unwrap();
+        // Bloques mono a 48 kHz (formato del backend simulado), dos fuentes: minutos por fuente.
+        let minutes = c.samples as f64 / 2.0 / 48_000.0 / 60.0;
+        println!(
+            "reloj {:.1} s · audio {minutes:.1} min por fuente · cola máx {:.1} % · descartes {dropped} · huecos {} · discontinuidades {}",
+            wall.as_secs_f64(),
+            max_fill * 100.0,
+            c.gaps,
+            c.discontinuities
+        );
+        assert!(minutes >= 55.0, "audio procesado: {minutes:.1} min");
+        assert_eq!(dropped, 0, "sin descartes");
+        assert_eq!(c.gaps, 0, "secuencias sin huecos");
+        assert_eq!(c.discontinuities, 0);
+        assert!(max_fill < 0.5, "cola acotada: {max_fill}");
+    }
 }

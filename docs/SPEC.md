@@ -333,7 +333,7 @@ Usar IDs por sesión y pregunta para descartar eventos tardíos. Limitar frecuen
 | `answers` | id, question_id, text, provider, created_at |
 | `documents` / `chunks` (V1.1) | id, origen, contenido, metadatos |
 
-Por defecto persistir solo guiones y configuración; transcripciones y respuestas permanecen en memoria salvo opt-in. Si se activa historial, ofrecer eliminación y plazo de retención configurable. No guardar audio. Credenciales fuera de SQLite y logs. Proteger archivos locales mediante permisos del SO; evaluar cifrado adicional antes de uso empresarial. Mostrar proveedor externo y qué datos se transfieren. Verificar las políticas de retención del proveedor antes de uso con información sensible.
+Por defecto persistir solo guiones y configuración (MVP sin historial, D-032: nada de la reunión se persiste; «Borrar todos mis datos» en Ajustes); transcripciones y respuestas permanecen en memoria salvo opt-in. Si se activa historial, ofrecer eliminación y plazo de retención configurable. No guardar audio. Credenciales fuera de SQLite y logs. Proteger archivos locales mediante permisos del SO; evaluar cifrado adicional antes de uso empresarial. Mostrar proveedor externo y qué datos se transfieren. Verificar las políticas de retención del proveedor antes de uso con información sensible.
 
 ## 8. Interfaz y experiencia de usuario
 

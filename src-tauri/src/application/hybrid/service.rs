@@ -131,7 +131,7 @@ impl HybridService {
             }
             Effect::Answer(id) => {
                 let result = match self.assistant() {
-                    Some(a) => a.retry(id).map_err(|e| e.to_string()),
+                    Some(a) => a.answer_detected(id).map_err(|e| e.to_string()),
                     None => Err("el asistente no está disponible".to_string()),
                 };
                 if let Err(message) = result {

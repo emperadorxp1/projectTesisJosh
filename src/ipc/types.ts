@@ -222,6 +222,8 @@ export interface ShortcutStatus {
   accelerator: string;
   state: "active" | "disabled" | "waiting" | "error";
   message: string | null;
+  /** Usos conocidos de la combinación en Zoom o Teams. */
+  conflicts: string[];
 }
 
 export interface ShortcutsView {
@@ -350,3 +352,18 @@ export interface HybridEnvelope {
 }
 
 export const HYBRID_ACTIVE: readonly HybridPhase[] = ["presenting", "paused", "question_pending", "answering"];
+
+// ---- Privacidad (fase 8) ----
+
+export interface PrivacyInfo {
+  provider: string;
+  transcription_model: string;
+  classify_model: string;
+  answer_model: string;
+  demo_mode: boolean;
+  has_key: boolean;
+  paths: { database: string; log_file: string | null };
+}
+
+/** Texto que hay que escribir para confirmar «Borrar todos mis datos». */
+export const DELETE_CONFIRMATION = "BORRAR";

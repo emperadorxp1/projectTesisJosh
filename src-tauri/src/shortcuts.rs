@@ -29,6 +29,40 @@ pub struct ShortcutStatus {
     pub accelerator: String,
     pub state: ShortcutState,
     pub message: Option<String>,
+    /// Usos conocidos de la misma combinación en apps de reuniones (avisos, no bloquean).
+    pub conflicts: Vec<String>,
+}
+
+/// Combinaciones que usan Zoom y Teams en Windows, según su documentación oficial (D-032):
+/// Zoom KB0067050 «Hot keys and keyboard shortcuts» y Microsoft «Keyboard shortcuts for Microsoft
+/// Teams». Un atajo global de esta app tiene prioridad mientras está registrado.
+const KNOWN_CONFLICTS: &[(&str, &str)] = &[
+    ("ctrl+shift+KeyT", "Teams: fijar una ventana encima"),
+    (
+        "ctrl+shift+KeyT",
+        "Zoom: transferir una llamada (Zoom Phone)",
+    ),
+    (
+        "ctrl+shift+KeyA",
+        "Teams: aceptar una videollamada o una pantalla compartida",
+    ),
+    (
+        "ctrl+shift+KeyA",
+        "Zoom: aceptar una llamada entrante (Zoom Phone)",
+    ),
+    (
+        "ctrl+shift+KeyR",
+        "Teams: abrir el chat de la reunión desde la notificación",
+    ),
+];
+
+/// Usos conocidos de una combinación en Zoom o Teams.
+pub fn known_conflicts(shortcut: &Shortcut) -> Vec<String> {
+    KNOWN_CONFLICTS
+        .iter()
+        .filter(|(accel, _)| parse(accel).as_ref() == Some(shortcut))
+        .map(|(_, what)| (*what).to_string())
+        .collect()
 }
 
 /// Comprueba que una combinación tiene el formato del plugin (p. ej. `ctrl+shift+KeyT`).
@@ -72,11 +106,15 @@ impl ShortcutRegistry {
         }
         let mut out = Vec::new();
         for b in &config.bindings {
+            let conflicts = parse(&b.accelerator)
+                .map(|s| known_conflicts(&s))
+                .unwrap_or_default();
             let status = |state, message: Option<&str>| ShortcutStatus {
                 action: b.action,
                 accelerator: b.accelerator.clone(),
                 state,
                 message: message.map(String::from),
+                conflicts: conflicts.clone(),
             };
             if b.accelerator.trim().is_empty() || !config.enabled {
                 out.push(status(ShortcutState::Disabled, None));
@@ -122,5 +160,21 @@ mod tests {
         }
         assert!(parse("ctrl+shift+NoExiste").is_none());
         assert!(parse("").is_none());
+    }
+
+    #[test]
+    fn known_conflicts_with_meeting_apps() {
+        let a = parse("ctrl+shift+KeyA").unwrap();
+        let c = known_conflicts(&a);
+        assert_eq!(c.len(), 2);
+        assert!(c.iter().any(|s| s.starts_with("Teams")));
+        // Mismo atajo escrito de otra forma.
+        assert_eq!(known_conflicts(&parse("shift+ctrl+KeyA").unwrap()).len(), 2);
+        assert_eq!(known_conflicts(&parse("ctrl+shift+KeyR").unwrap()).len(), 1);
+        assert!(known_conflicts(&parse("ctrl+shift+KeyP").unwrap()).is_empty());
+        assert!(known_conflicts(&parse("ctrl+shift+ArrowRight").unwrap()).is_empty());
+        for (accel, _) in KNOWN_CONFLICTS {
+            assert!(parse(accel).is_some(), "{accel}");
+        }
     }
 }

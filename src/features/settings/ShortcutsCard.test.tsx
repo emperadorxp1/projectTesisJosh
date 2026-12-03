@@ -19,8 +19,14 @@ const config: ShortcutConfig = {
 const view: ShortcutsView = {
   config,
   status: [
-    { action: "show", accelerator: "ctrl+shift+KeyT", state: "error", message: "ocupado" },
-    { action: "toggle", accelerator: "ctrl+shift+KeyP", state: "waiting", message: null },
+    {
+      action: "show",
+      accelerator: "ctrl+shift+KeyT",
+      state: "error",
+      message: "ocupado",
+      conflicts: ["Teams: fijar una ventana encima"],
+    },
+    { action: "toggle", accelerator: "ctrl+shift+KeyP", state: "waiting", message: null, conflicts: [] },
   ],
 };
 
@@ -37,6 +43,8 @@ describe("ShortcutsCard", () => {
     expect(screen.getByText("No disponible")).toBeInTheDocument();
     expect(screen.getByText("Con el teleprompter abierto")).toBeInTheDocument();
     expect(screen.getByText(/ocupado por otra aplicación/)).toBeInTheDocument();
+    expect(screen.getByText(/También lo usa Teams: fijar una ventana encima/)).toBeInTheDocument();
+    expect(screen.getAllByText(/También lo usa/)).toHaveLength(1);
 
     await user.clear(input);
     await user.type(input, "ctrl+alt+KeyT");

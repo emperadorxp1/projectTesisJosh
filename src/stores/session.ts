@@ -31,6 +31,10 @@ export interface SessionState {
   levels: Partial<Record<AudioSourceKind, AudioLevel>>;
   /** Último estado de la transcripción por fuente. */
   transcription: Partial<Record<AudioSourceKind, TranscriptionStatus>>;
+  /** Niveles seguidos en silencio por fuente (se reinicia al oír algo). */
+  silentRun: Partial<Record<AudioSourceKind, number>>;
+  /** La fuente ha tenido sonido alguna vez en esta sesión. */
+  heard: Partial<Record<AudioSourceKind, boolean>>;
 }
 
 export const initialSessionState: SessionState = {
@@ -42,6 +46,8 @@ export const initialSessionState: SessionState = {
   lastError: null,
   levels: {},
   transcription: {},
+  silentRun: {},
+  heard: {},
 };
 
 /** Máximo de segmentos en memoria: la transcripción no se guarda por defecto (D-003). */
@@ -75,8 +81,15 @@ export function applyEvent(state: SessionState, env: EventEnvelope): SessionStat
         // Al volver a "running" (p. ej. tras reconectar) el aviso anterior ya no aplica.
         lastError: env.payload.status === "running" ? null : next.lastError,
       };
-    case "audio_level":
-      return { ...next, levels: { ...next.levels, [env.payload.source]: env.payload } };
+    case "audio_level": {
+      const { source, silent } = env.payload;
+      return {
+        ...next,
+        levels: { ...next.levels, [source]: env.payload },
+        silentRun: { ...next.silentRun, [source]: silent ? (next.silentRun[source] ?? 0) + 1 : 0 },
+        heard: { ...next.heard, [source]: next.heard[source] || !silent },
+      };
+    }
     case "transcription_status":
       return {
         ...next,

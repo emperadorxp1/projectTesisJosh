@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–7 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 8 — MVP release**.
-- **Rama:** `fase-7-modo-hibrido` subida a GitHub; falta el pull request a `main`.
+- **Fase activa:** ninguna. Fases 0–8 completadas; la 2, la 3 y la 8 con validaciones reales diferidas (D-020, D-022, D-034). Siguiente: **Fase 9 — Documentos y RAG**.
+- **Rama:** `fase-8-mvp-release` (cerrada; PR a `main`). Instaladores estables de la fase 7 copiados en el Escritorio (`MeetingCopilot-fase7-estable`).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -18,24 +18,34 @@
 ## Última sesión
 
 - **Fecha:** 2026-12-03
-- **Hecho:**
-  - Fase 7 cerrada (D-030, D-031). El usuario la probó con micrófono y audio de la reunión.
-  - Hallazgo: si la fuente remota elegida no recibe audio, la app no avisa (solo se ve en el registro). Queda como mejora para la fase 8.
-- **Comandos ejecutados / resultados (cierre):**
-  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 177 OK + 1 ignorado (opt-in).
-  - `npm run lint` / `typecheck` OK; `npm test` 70 OK.
-  - `npm run tauri build`: MSI 5,49 MiB + NSIS 4,10 MiB.
+- **Hecho (fase 8):**
+  - aviso «no llega sonido de la reunión» y medidores;
+  - registro a archivo con rotación;
+  - redacción de errores del proveedor (corregido: podían citar parte de la clave);
+  - tarjeta «Privacidad y datos» y «Borrar todos mis datos»;
+  - avisos de atajos que usan Zoom y Teams;
+  - métricas de CPU y RAM;
+  - prueba de sesión larga simulada;
+  - latencia del modo híbrido medida desde el final de la pregunta;
+  - instalador en español con metadatos.
+  - Decisiones del usuario: sin historial; la QA real de 60 min, más tarde.
+- **Comandos ejecutados / resultados:**
+  - `cargo clippy -D warnings` 0 avisos; `cargo test` 181 OK + 2 ignorados (opt-in).
+  - `long_session_without_losses` (opt-in, release): 57,6 min por fuente, 0 descartes, cola máx. 22,5 %.
+  - `npm run lint` / `typecheck` OK; `npm test` 74 OK.
+  - `npm run tauri build`: MSI es-ES 5,63 MiB + NSIS 4,22 MiB.
 
 ## Siguiente paso
 
-1. Pull request `fase-7-modo-hibrido` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 8 (MVP release). Proponer medidores de nivel y el aviso «no llega audio de la reunión» en la tarjeta híbrida y el teleprompter.
+1. `/next-phase 9`: documentos y RAG. El usuario quiere que el asistente responda a partir de su tesis (.docx); incluir el guion del teleprompter como fuente (D-029).
 
 ## Bloqueos
 
 - Ninguno.
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
+
+- Fase 8 (D-033): sesión real de 60 min con CPU y RAM; latencia real de la primera respuesta (p95 ≤ 4 s, varias preguntas); instalación limpia y desinstalación.
 
 - Fase 7 (D-031): cola con varias preguntas reales seguidas (en la prueba real hubo una sola).
 

@@ -23,7 +23,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 5 | Teleprompter por voz | completada (D-026) |
 | 6 | Asistente de preguntas | completada |
 | 7 | Modo híbrido | completada (D-031) |
-| 8 | MVP release | pendiente |
+| 8 | MVP release | completada (validaciones reales diferidas, D-034) |
 | 9 | V1.1 — Documentos y RAG | pendiente |
 | 10 | V1.2 — Ensayo y analítica | pendiente |
 | 11 | Futuro | pendiente |
@@ -235,24 +235,24 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 8 — MVP release · Estado: pendiente
+## Fase 8 — MVP release · Estado: completada (validaciones reales diferidas, D-034)
 
 **Objetivo:** versión instalable y verificada.
 **Spec relacionada:** SPEC §7, §8, §9, §10.
 
 ### Tareas
-- [ ] Revisión de privacidad: opt-in de historial, retención y borrado, sin audio guardado, logs redaccionados.
-- [ ] Mostrar proveedor externo y datos transferidos.
-- [ ] Atajos configurables y validados contra colisiones.
-- [ ] QA prolongado: sesión de 60 min (CPU/RAM, colas, pérdidas).
-- [ ] Instalador Windows.
+- [x] Revisión de privacidad: opt-in de historial, retención y borrado, sin audio guardado, logs redaccionados. (Sin historial por decisión del usuario; «Borrar todos mis datos»; D-032)
+- [x] Mostrar proveedor externo y datos transferidos.
+- [x] Atajos configurables y validados contra colisiones. (Avisos de Zoom y Teams verificados en su documentación; D-032)
+- [ ] QA prolongado: sesión de 60 min (CPU/RAM, colas, pérdidas). (Simulada OK: 57,6 min sin pérdidas; métricas de CPU/RAM en el log; falta la sesión real, D-033)
+- [x] Instalador Windows. (NSIS español/inglés + MSI es-ES; falta la verificación manual de instalación y desinstalación)
 
 ### Criterios de cierre
-- [ ] Instalación limpia, sesión completa y desinstalación verificadas.
-- [ ] Metas de SPEC §9 medidas y documentadas (alcanzadas o con plan de ajuste).
+- [ ] Instalación limpia, sesión completa y desinstalación verificadas. (diferido a la prueba final, D-034)
+- [ ] Metas de SPEC §9 medidas y documentadas (alcanzadas o con plan de ajuste). (Tabla y plan en D-033; faltan la primera respuesta y los 60 min reales)
 
 ### QA
-- [ ] Batería completa de SPEC §10.
+- [ ] Batería completa de SPEC §10. (unitarios, integración, regresión, seguridad y rendimiento simulado OK; E2E Windows diferido, D-034)
 
 ---
 

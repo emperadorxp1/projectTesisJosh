@@ -10,6 +10,7 @@ import type { Language } from "@/ipc/types";
 import { useSettingsStore } from "@/stores/settings";
 
 import { AssistantCard } from "./AssistantCard";
+import { PrivacyCard } from "./PrivacyCard";
 import { ShortcutsCard } from "./ShortcutsCard";
 
 const LANGUAGES: { value: Language; label: string }[] = [
@@ -154,6 +155,7 @@ export function SettingsPanel() {
       <AssistantCard />
 
       <ShortcutsCard />
+      <PrivacyCard onDeleted={() => void load()} />
     </div>
   );
 }

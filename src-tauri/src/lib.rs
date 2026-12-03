@@ -13,6 +13,7 @@ pub mod error;
 pub mod hybrid_commands;
 pub mod infrastructure;
 pub mod logging;
+pub mod privacy_commands;
 pub mod shortcuts;
 pub mod state;
 pub mod teleprompter_commands;
@@ -52,9 +53,11 @@ fn load_json<T: serde::de::DeserializeOwned + Default>(settings: &SettingsStore,
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    logging::init();
+    let context = tauri::generate_context!();
+    let log_path = logging::init(logging::log_dir(&context.config().identifier).as_deref());
+    tracing::info!(archivo = log_path.is_some(), "registro iniciado");
     let app = tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join("meeting-copilot.db");
@@ -106,6 +109,10 @@ pub fn run() {
                 assistant,
                 hybrid,
                 hybrid_session: Mutex::new(None),
+                paths: privacy_commands::DataPaths {
+                    database: db_path.clone(),
+                    log_file: log_path.clone(),
+                },
             });
 
             // Atajos globales, registrados solo desde Rust.
@@ -136,6 +143,30 @@ pub fn run() {
                             tauri::async_runtime::spawn(async move {
                                 teleprompter_commands::persist_position(&settings, save).await;
                             });
+                        }
+                    }
+                })?;
+
+            // QA de sesiones largas: CPU y memoria del proceso cada minuto mientras se captura.
+            let handle = app.handle().clone();
+            std::thread::Builder::new()
+                .name("resource-monitor".into())
+                .spawn(move || {
+                    let Some(mut monitor) = crate::infrastructure::resources::ProcessMonitor::new()
+                    else {
+                        return;
+                    };
+                    loop {
+                        std::thread::sleep(Duration::from_secs(60));
+                        let capturing = handle.state::<AppState>().capture.is_running();
+                        if let Some(s) = monitor.sample()
+                            && capturing
+                        {
+                            tracing::info!(
+                                cpu_pct = format!("{:.1}", s.cpu_pct),
+                                ram_mib = format!("{:.0}", s.rss_mib),
+                                "recursos del proceso"
+                            );
                         }
                     }
                 })?;
@@ -194,8 +225,10 @@ pub fn run() {
             hybrid_commands::get_hybrid_state,
             hybrid_commands::get_hybrid_prefs,
             hybrid_commands::save_hybrid_prefs,
+            privacy_commands::get_privacy_info,
+            privacy_commands::delete_all_data,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error al iniciar la aplicación");
 
     app.run(|handle, event| {

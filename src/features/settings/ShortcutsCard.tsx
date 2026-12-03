@@ -109,6 +109,11 @@ export function ShortcutsCard() {
                   {STATE_LABELS[st.state]}
                 </Badge>
               )}
+              {st && st.conflicts.length > 0 && (
+                <p className="text-xs text-amber-600 sm:col-span-3 dark:text-amber-400">
+                  También lo usa {st.conflicts.join("; ")}. Mientras esté activo aquí, esa app no lo recibe.
+                </p>
+              )}
             </div>
           );
         })}
