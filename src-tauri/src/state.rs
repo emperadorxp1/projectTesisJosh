@@ -33,4 +33,6 @@ pub struct AppState {
     pub hybrid: Arc<HybridService>,
     /// Captura iniciada por el modo híbrido.
     pub hybrid_session: Mutex<Option<String>>,
+    /// Dónde están los datos locales (para Ajustes → Privacidad).
+    pub paths: crate::privacy_commands::DataPaths,
 }

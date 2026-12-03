@@ -13,6 +13,7 @@ pub mod error;
 pub mod hybrid_commands;
 pub mod infrastructure;
 pub mod logging;
+pub mod privacy_commands;
 pub mod shortcuts;
 pub mod state;
 pub mod teleprompter_commands;
@@ -56,7 +57,7 @@ pub fn run() {
     let log_path = logging::init(logging::log_dir(&context.config().identifier).as_deref());
     tracing::info!(archivo = log_path.is_some(), "registro iniciado");
     let app = tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join("meeting-copilot.db");
@@ -108,6 +109,10 @@ pub fn run() {
                 assistant,
                 hybrid,
                 hybrid_session: Mutex::new(None),
+                paths: privacy_commands::DataPaths {
+                    database: db_path.clone(),
+                    log_file: log_path.clone(),
+                },
             });
 
             // Atajos globales, registrados solo desde Rust.
@@ -196,6 +201,8 @@ pub fn run() {
             hybrid_commands::get_hybrid_state,
             hybrid_commands::get_hybrid_prefs,
             hybrid_commands::save_hybrid_prefs,
+            privacy_commands::get_privacy_info,
+            privacy_commands::delete_all_data,
         ])
         .build(context)
         .expect("error al iniciar la aplicación");

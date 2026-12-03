@@ -110,6 +110,14 @@ impl SettingsStore {
             .await?;
         Ok(())
     }
+
+    /// Borra todos los ajustes, preferencias y posiciones («Borrar todos mis datos»).
+    pub async fn clear(&self) -> AppResult<()> {
+        sqlx::query("DELETE FROM settings")
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
 }
 
 /// Guiones del teleprompter.
@@ -243,6 +251,17 @@ impl ScriptStore {
             .bind(id)
             .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Borra todos los guiones con sus secciones.
+    pub async fn delete_all(&self) -> AppResult<()> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("DELETE FROM script_sections")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM scripts").execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -391,5 +410,29 @@ mod tests {
         assert_eq!(store.get_raw("x").await.unwrap().as_deref(), Some("2"));
         store.delete_raw("x").await.unwrap();
         assert_eq!(store.get_raw("x").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn delete_everything() {
+        let pool = open_in_memory().await.unwrap();
+        let settings = SettingsStore::new(pool.clone());
+        let scripts = ScriptStore::new(pool);
+        settings.set_raw("a", "1").await.unwrap();
+        settings
+            .save(&Settings {
+                demo_mode: false,
+                ..Settings::default()
+            })
+            .await
+            .unwrap();
+        scripts
+            .save(&script_draft(None, "T", &[("A", "uno dos")]))
+            .await
+            .unwrap();
+        settings.clear().await.unwrap();
+        scripts.delete_all().await.unwrap();
+        assert_eq!(settings.get_raw("a").await.unwrap(), None);
+        assert_eq!(settings.load().await.unwrap(), Settings::default());
+        assert!(scripts.list().await.unwrap().is_empty());
     }
 }

@@ -15,6 +15,7 @@ vi.mock("@/ipc/commands", () => ({ commands: api }));
 // Los atajos tienen su propio test (ShortcutsCard.test.tsx).
 vi.mock("./ShortcutsCard", () => ({ ShortcutsCard: () => null }));
 vi.mock("./AssistantCard", () => ({ AssistantCard: () => null }));
+vi.mock("./PrivacyCard", () => ({ PrivacyCard: () => null }));
 
 import { useSettingsStore } from "@/stores/settings";
 

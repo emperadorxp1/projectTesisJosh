@@ -12,6 +12,7 @@ import type {
   HybridConfig,
   HybridPrefs,
   HybridState,
+  PrivacyInfo,
   AudioApp,
   AudioDevices,
   CaptureConfig,
@@ -97,4 +98,7 @@ export const commands = {
   getHybridState: () => call<HybridState>("get_hybrid_state"),
   getHybridPrefs: () => call<HybridPrefs>("get_hybrid_prefs"),
   saveHybridPrefs: (prefs: HybridPrefs) => call<HybridPrefs>("save_hybrid_prefs", { prefs }),
+  getPrivacyInfo: () => call<PrivacyInfo>("get_privacy_info"),
+  /** Borra guiones, ajustes, la clave y la memoria del asistente. Exige escribir «BORRAR». */
+  deleteAllData: (confirmation: string) => call<void>("delete_all_data", { confirmation }),
 };
