@@ -25,14 +25,17 @@
     - controles, cronómetro y progreso;
     - posición guardada;
     - atajos globales configurables, activados por defecto.
-- **Comandos ejecutados / resultados:**
-  - `cargo fmt` y `clippy -D warnings` OK; `cargo test` 114 OK.
-  - `npm run lint/typecheck` OK; `npm test` 49 OK.
+  - Prueba manual del usuario (OK): sin conexión, temporizado con pausa y reanudación, atajos globales y posición conservada al reabrir.
+  - Corrección: tras cerrar el teleprompter y reabrirlo con Ctrl+Shift+T, los atajos de control no se registraban y Ctrl+Shift+P abría «Imprimir». Ahora se registran al recrear la ventana y se liberan al cerrarla, y el teleprompter bloquea Ctrl+P / Ctrl+Shift+P. Commit `44c39ca`.
+- **Comandos ejecutados / resultados (`/close-phase 4` interrumpido):**
+  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 114 OK + 1 ignorado.
+  - `npm run lint` / `typecheck` OK; `npm test` 50 OK.
+  - `npm run tauri build` **sin ejecutar** (el usuario interrumpió para apagar el PC).
 
 ## Siguiente paso
 
-1. Usuario: probar en la app la pestaña Guion, el teleprompter (manual, temporizado, pausa, secciones, preferencias) y los atajos, también sin conexión.
-2. `/close-phase 4`.
+1. Usuario: confirmar que Ctrl+Shift+P pausa y reanuda tras cerrar el teleprompter y reabrirlo con Ctrl+Shift+T.
+2. Retomar `/close-phase 4`: `npm run tauri build`, marcar criterios en ROADMAP, registrar el cierre en DECISIONS, commit y push de `fase-4-teleprompter` (todavía sin push).
 
 ## Bloqueos
 
