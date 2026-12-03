@@ -260,6 +260,7 @@ stateDiagram-v2
 - Mantener preguntas posteriores en cola acotada; permitir descartarlas.
 - Retomar desde el cursor guardado mediante botón/atajo; no asumir que el usuario terminó de contestar.
 - Separar estado de captura, estado de teleprompter y estado de respuesta; el estado de sesión orquesta los tres sin bloquear workers.
+- Implementación (D-030): aviso y respuesta dentro del teleprompter; inicio desde la tarjeta «Exposición con preguntas»; cola de 5; «Retomar» = Ctrl+Shift+R o la acción `resume` del teleprompter durante la sesión.
 
 ### 5.7 Documentos y RAG — V1.1
 
@@ -296,9 +297,10 @@ Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `A
 | `cancel_answer(question_id)` | Cancelar generación |
 | `retry_answer(question_id)` | Regenerar la respuesta de una pregunta reciente (fase 6) |
 | `get/save_assistant_prefs`, `get_assistant_status`, `open_assistant`, `clear_assistant` | Preferencias, disponibilidad de la IA, ventana e historial temporal del asistente (fase 6) |
+| `start_hybrid(config)`, `stop_hybrid`, `hybrid_control(action)`, `get_hybrid_state`, `get/save_hybrid_prefs` | Modo híbrido: iniciar (consentimiento, guion, micrófono y fuente remota), terminar, retomar/descartar/siguiente/reintentar y pausa automática (fase 7, D-030) |
 | `set_provider_secret(provider, secret)` | Guardar credencial de forma segura; jamás devolverla al frontend |
 
-Eventos: `session_status`, `audio_level`, `transcription_status` (añadido en la fase 3, D-021), `transcript_partial`, `transcript_final`, `question_detected`, `answer_delta`, `answer_completed`, `script_position_changed`, `session_error`.
+Eventos: `session_status`, `audio_level`, `transcription_status` (añadido en la fase 3, D-021), `transcript_partial`, `transcript_final`, `question_detected`, `answer_delta`, `answer_completed`, `script_position_changed`, `hybrid_state_changed` (fase 7, D-030), `session_error`.
 
 ```json
 {

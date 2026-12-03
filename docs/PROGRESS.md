@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–6 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 7 — Modo híbrido**.
-- **Rama:** `fase-6-asistente-preguntas` subida a GitHub; falta el pull request a `main`.
+- **Fase activa:** **Fase 7 — Modo híbrido** (en curso, D-030). Fases 0–6 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
+- **Rama:** `fase-7-modo-hibrido` (local, sin push). La fase 6 está fusionada en `main` (PR #5).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -13,29 +13,38 @@
   - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
   - Voz: `application/voice`.
   - Asistente: `domain/assistant.rs`, `application/assistant`, `infrastructure/llm`, `assistant_commands.rs`; UI en `src/features/assistant`.
+  - Modo híbrido: `domain/hybrid.rs`, `application/hybrid` (máquina, servicio, E2E simulado), `hybrid_commands.rs`; UI en `src/features/hybrid` y el panel del teleprompter.
 
 ## Última sesión
 
 - **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 6 cerrada (D-027, D-028, D-029). El usuario la probó en la app.
-  - Corregidos dos fallos de la prueba real: el bloqueo al abrir la ventana del asistente y la caída al crear el cliente de OpenAI.
-  - El usuario pidió respuestas basadas en su tesis (.docx): queda para la fase 9.
-- **Comandos ejecutados / resultados (cierre):**
-  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 162 OK + 2 ignorados (opt-in).
-  - `npm run lint` / `typecheck` OK; `npm test` 62 OK.
-  - `npm run tauri build`: MSI 5,35 MiB + NSIS 3,98 MiB.
+  - Fase 7 implementada (D-030):
+    - máquina de estados pura;
+    - `HybridService` y `HybridFeed`;
+    - cola de 5 preguntas;
+    - pausa automática (desactivada por defecto);
+    - «Retomar» con Ctrl+Shift+R;
+    - comandos `start_hybrid`/`stop_hybrid`/`hybrid_control`;
+    - tarjeta «Exposición con preguntas»;
+    - panel de preguntas en el teleprompter.
+  - Decisiones del usuario: respuesta dentro del teleprompter; inicio desde una tarjeta propia.
+- **Comandos ejecutados / resultados:**
+  - `cargo clippy -D warnings` 0 avisos; `cargo test` 177 OK + 1 ignorado (opt-in). Incluye 12 tests de la máquina y 3 E2E simulados con micrófono y audio remoto a la vez.
+  - `npm run lint` / `typecheck` OK; `npm test` 70 OK.
 
 ## Siguiente paso
 
-1. Pull request `fase-6-asistente-preguntas` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 7 (modo híbrido).
+1. Prueba real del usuario: «Exposición con preguntas» con Zoom (o un vídeo que pregunte) mientras lee el guion; con y sin pausa automática; Ctrl+Shift+R.
+2. Si funciona: `/close-phase` (build, cierre en ROADMAP/DECISIONS, push y PR).
 
 ## Bloqueos
 
 - Ninguno.
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
+
+- Fase 7 (D-030): prueba real con audio remoto y micrófono simultáneos (pendiente de la prueba del usuario).
 
 - Fase 6 (D-028): latencia de punta a punta (final de la pregunta → primer texto) en una reunión real; corpus mayor y con transcripciones reales.
 
