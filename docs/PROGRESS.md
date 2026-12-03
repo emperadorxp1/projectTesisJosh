@@ -4,37 +4,31 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–3 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 4**.
-- **Rama:** `fase-3-transcripcion` subida a GitHub (sale de `main` con la fase 2); falta el pull request a `main`.
+- **Fase activa:** ninguna. Fases 0–4 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 5 — Teleprompter por voz**.
+- **Rama:** `fase-4-teleprompter` subida a GitHub; falta el pull request a `main` (lo hace el usuario).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
-  - Audio: `src-tauri/src/audio` (incluye `turns.rs`), `application/capture_*`, `infrastructure/audio`.
-  - Transcripción: `application/transcription` (pipeline, segmentos, plan) e `infrastructure/transcription` (OpenAI y simulado).
-  - UI: pestaña Captura en `src/features/capture`.
+  - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
+  - Transcripción: `application/transcription` e `infrastructure/transcription`.
+  - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
+  - UI: pestañas Captura y Guion; ventana del teleprompter en `src/features/teleprompter`.
 
 ## Última sesión
 
-- **Fecha:** 2026-12-02
+- **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 2 integrada en `main` (PR #1).
-  - Fase 3: transcripción en tiempo real por fuente con OpenAI Realtime (D-021):
-    - turnos ajustados según D-017;
-    - reconexión acotada con jitter;
-    - sin buffer ilimitado;
-    - evento `transcription_status` e indicador "IA no disponible".
-  - Vista de transcripción en la pestaña Captura, con selección de fuentes a transcribir.
-  - El modo demo (activado por defecto) impide llamar a OpenAI.
-  - Prueba real con clave: micrófono con p95 de 1,74 s hasta el primer texto, texto correcto y sin duplicados.
+  - Fase 4 cerrada (D-023, D-024).
+  - El usuario la probó en la app: sin conexión, temporizado con pausa, atajos globales y posición al reabrir.
+  - Arreglo de Ctrl+Shift+P tras reabrir el teleprompter, confirmado por el usuario.
 - **Comandos ejecutados / resultados (cierre):**
-  - App: `cargo fmt --check` y `clippy -D warnings` OK; `cargo test` 94 OK + 1 ignorado.
-  - Spike: OK.
-  - Frontend: `npm run lint/typecheck` OK, `npm test` 30 OK.
-  - `npm run tauri build`: MSI (4,51 MiB) + NSIS (3,32 MiB).
+  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 114 OK + 1 ignorado.
+  - `npm run lint` / `typecheck` OK; `npm test` 50 OK.
+  - `npm run tauri build`: MSI 4,76 MiB + NSIS 3,52 MiB.
 
 ## Siguiente paso
 
-1. Usuario: pull request `fase-3-transcripcion` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 4.
+1. Usuario: pull request `fase-4-teleprompter` → `main` y merge (comprobar la CI).
+2. `/next-phase` → Fase 5.
 
 ## Bloqueos
 

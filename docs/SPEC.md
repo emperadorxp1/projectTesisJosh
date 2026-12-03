@@ -289,10 +289,9 @@ Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `A
 | `start_session(config)` | Validar permisos, consentimiento y configuración; iniciar workers |
 | `stop_session(session_id)` | Cancelar tareas, limpiar recursos y cerrar sesión |
 | `set_capture_paused(session_id, paused)` | Pausar o retomar captura |
-| `save_script(script)` | Validar y guardar guion |
-| `set_teleprompter_mode(mode)` | Elegir manual, timed o voice |
-| `seek_script(section_id, word_index)` | Cambiar cursor explícitamente |
-| `pause_teleprompter` / `resume_teleprompter` | Controlar desplazamiento |
+| `save_script(draft)` | Validar y guardar guion (también `list_scripts`, `get_script`, `delete_script`) |
+| `open_teleprompter(script_id)` | Abrir un guion en la ventana del teleprompter |
+| `teleprompter_control(action)` | Modo (`set_mode`: manual, timed; voice en la fase 5), cursor (`seek`, `step`, secciones), `pause`/`resume`/`restart`, velocidad. Agrupa `set_teleprompter_mode`, `seek_script` y `pause/resume_teleprompter` (D-023) |
 | `ask_question(text)` | Solicitar respuesta manual |
 | `cancel_answer(question_id)` | Cancelar generación |
 | `set_provider_secret(provider, secret)` | Guardar credencial de forma segura; jamás devolverla al frontend |

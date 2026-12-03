@@ -166,3 +166,28 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - Conexión con OpenAI en unos 2 s por fuente; cierre limpio al detener.
 - El usuario confirma que el texto es correcto y sin duplicados.
 **Consecuencias:** si la fuente remota no detecta voz con audio real (p. ej. por el nivel del loopback de 8 canales tras mezclar a mono), se ajusta el umbral por fuente antes de la sustentación.
+
+## D-023 — Teleprompter básico: estado en Rust, segunda ventana y atajos globales (fase 4) · 2026-12-02 · Estado: Aceptada
+**Contexto:** SPEC §5.5 pide un teleprompter manual y temporizado, offline, sin deriva, con ventana flotante y atajos globales (§8).
+**Decisión:**
+- **Estado canónico en Rust** (`application/teleprompter.rs`, lógica pura con reloj inyectado). La posición es un índice de palabra global con fracción. En modo temporizado: `palabra_ancla + (ahora − instante_ancla) × ppm / 60 000`, con `Instant` monotónico. Cada pausa, cambio de velocidad o salto fija una nueva ancla, así que no hay deriva. React solo interpola entre eventos con `performance.now()` para que el desplazamiento sea suave.
+- **Contrato IPC:**
+  - los comandos `set_teleprompter_mode`, `seek_script` y `pause_teleprompter`/`resume_teleprompter` de SPEC §6 se agrupan en `teleprompter_control(action)`, con acciones etiquetadas: `start`, `pause`, `resume`, `toggle`, `restart`, `next_section`, `prev_section`, `step`, `seek`, `set_mode`, `set_wpm`;
+  - además: `list_scripts`, `get_script`, `save_script`, `delete_script`, `open_teleprompter`, `get_teleprompter_view`, preferencias de pantalla y atajos;
+  - `script_position_changed` lleva el estado completo (sección, palabra, posición, modo, ppm, cronómetro, revisión; `confidence` queda para la fase 5).
+- **Persistencia:** migración `0002_scripts.sql` (`scripts`, `script_sections`, SPEC §7). Cada guardado sube `revision`. La posición se guarda en `settings` (`teleprompter.position.<id>`) al pausar, al cambiar de modo, al navegar y al llegar al final, y solo se restaura si es de la misma revisión. Al guardar el guion abierto se conserva la posición, limitada al nuevo texto. Las palabras se tokenizan en Rust (espacios en blanco) para que la posición coincida en ambos lados.
+- **Ventana:** segunda ventana de Tauri `teleprompter`, creada al abrir un guion. Es transparente para poder regular la opacidad, y "siempre visible" es opcional (desactivado por defecto). No se oculta a la captura de pantalla.
+- **Atajos:** `tauri-plugin-global-shortcut` 2.4 (Apache-2.0/MIT), registrado solo desde Rust, sin paquete JS ni permisos para la interfaz. Activados por defecto (decisión del usuario) con las combinaciones de SPEC §8 y configurables en Ajustes. "Mostrar teleprompter" está siempre registrado; los de control solo con la ventana abierta, para no quitar a otras apps combinaciones como Ctrl+Shift+flechas. Si una combinación está ocupada, se informa por atajo y la app sigue.
+**Consecuencias:** SPEC §6 queda actualizado con los nombres reales. El modo voz (fase 5) reutiliza el motor añadiendo `TeleprompterMode::Voice` y la confianza.
+
+## D-024 — Cierre de la fase 4 · 2026-12-03 · Estado: Aceptada
+**Contexto:** la fase 4 exige un guion editable con lectura offline, y que la pausa y la navegación conserven el cursor.
+**Evidencia:**
+- Tests: Rust 114 (motor con reloj simulado: sin deriva tras 10 000 consultas, pausa, velocidad, secciones, restauración por revisión; almacén de guiones). Interfaz 50 (controles, teclado, editor, atajos, ventana).
+- Prueba manual del usuario sin conexión y sin Zoom: creación y lectura del guion, modo temporizado con pausa y reanudación, atajos globales con otra app en primer plano, posición conservada al cerrar y reabrir.
+- `npm run tauri build`: MSI 4,76 MiB + NSIS 3,52 MiB.
+**Hallazgo corregido:** al cerrar el teleprompter con la X y reabrirlo con Ctrl+Shift+T, los atajos de control no se registraban, así que Ctrl+Shift+P llegaba a WebView2 y abría «Imprimir». Ahora los atajos se recalculan al recrear la ventana y se liberan al destruirla, con el estado explícito porque en `Destroyed` la ventana aún figura como abierta. Además, el teleprompter bloquea Ctrl+P y Ctrl+Shift+P. El usuario confirmó el arreglo.
+**Limitaciones:**
+- La ventana transparente y la opacidad se probaron solo en Windows 11.
+- Un hilo de 250 ms detecta el final del guion en modo temporizado durante toda la vida de la app (coste despreciable).
+- Si una combinación está ocupada por otra app, el plugin informa del fallo, pero no se ha probado un conflicto real.

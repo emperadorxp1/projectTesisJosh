@@ -11,18 +11,38 @@ pub mod domain;
 pub mod error;
 pub mod infrastructure;
 pub mod logging;
+pub mod shortcuts;
 pub mod state;
+pub mod teleprompter_commands;
+pub mod windows;
 
 use std::sync::{Arc, Mutex};
 
-use tauri::{Manager, RunEvent};
+use std::time::Duration;
+
+use tauri::{Manager, RunEvent, WindowEvent};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::application::capture_controller::CaptureController;
 use crate::application::capture_session::SessionOptions;
+use crate::application::teleprompter_service::TeleprompterService;
+use crate::domain::teleprompter::{DisplayPrefs, ShortcutConfig};
 use crate::infrastructure::audio::SystemAudioBackend;
-use crate::infrastructure::persistence::{self, SettingsStore};
+use crate::infrastructure::persistence::{self, ScriptStore, SettingsStore};
 use crate::infrastructure::secrets::KeyringSecretStore;
+use crate::infrastructure::tauri_sink::TauriEventSink;
+use crate::shortcuts::ShortcutRegistry;
 use crate::state::AppState;
+use crate::teleprompter_commands::{KEY_DISPLAY, KEY_SHORTCUTS};
+
+/// Lee una preferencia en JSON; si falta o no es válida, usa el valor por defecto.
+fn load_json<T: serde::de::DeserializeOwned + Default>(settings: &SettingsStore, key: &str) -> T {
+    tauri::async_runtime::block_on(settings.get_raw(key))
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -34,16 +54,69 @@ pub fn run() {
             let db_path = data_dir.join("meeting-copilot.db");
             let pool = tauri::async_runtime::block_on(persistence::open(&db_path))?;
             tracing::info!("base de datos lista");
+            let settings = SettingsStore::new(pool.clone());
+            let display: DisplayPrefs = load_json(&settings, KEY_DISPLAY);
+            let display = if display.validate().is_ok() {
+                display
+            } else {
+                DisplayPrefs::default()
+            };
+            let shortcut_config: ShortcutConfig = load_json(&settings, KEY_SHORTCUTS);
             app.manage(AppState {
-                settings: SettingsStore::new(pool),
+                settings,
+                scripts: ScriptStore::new(pool),
                 secrets: Arc::new(KeyringSecretStore),
                 demo: Mutex::new(None),
                 capture: Arc::new(CaptureController::new(
                     Arc::new(SystemAudioBackend),
                     SessionOptions::default(),
                 )),
+                teleprompter: Arc::new(TeleprompterService::new(Arc::new(TauriEventSink::new(
+                    app.handle().clone(),
+                )))),
+                display: Mutex::new(display),
+                shortcut_config: Mutex::new(shortcut_config),
+                shortcuts: ShortcutRegistry::default(),
             });
+
+            // Atajos globales, registrados solo desde Rust.
+            app.handle().plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app, shortcut, event| {
+                        if event.state() == ShortcutState::Pressed
+                            && let Some(action) =
+                                app.state::<AppState>().shortcuts.action_for(shortcut)
+                        {
+                            teleprompter_commands::dispatch_shortcut(app, action);
+                        }
+                    })
+                    .build(),
+            )?;
+            teleprompter_commands::refresh_shortcuts(app.handle());
+
+            // Detecta el final del guion en modo temporizado (el avance no depende de esto).
+            let handle = app.handle().clone();
+            std::thread::Builder::new()
+                .name("teleprompter-tick".into())
+                .spawn(move || {
+                    loop {
+                        std::thread::sleep(Duration::from_millis(250));
+                        let state = handle.state::<AppState>();
+                        if let Some(save) = state.teleprompter.tick() {
+                            let settings = state.settings.clone();
+                            tauri::async_runtime::spawn(async move {
+                                teleprompter_commands::persist_position(&settings, save).await;
+                            });
+                        }
+                    }
+                })?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Al cerrar el teleprompter, se liberan los atajos de control.
+            if window.label() == windows::TELEPROMPTER && matches!(event, WindowEvent::Destroyed) {
+                teleprompter_commands::refresh_shortcuts_with(window.app_handle(), false);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
@@ -59,6 +132,17 @@ pub fn run() {
             commands::start_session,
             commands::stop_session,
             commands::set_capture_paused,
+            teleprompter_commands::list_scripts,
+            teleprompter_commands::get_script,
+            teleprompter_commands::save_script,
+            teleprompter_commands::delete_script,
+            teleprompter_commands::open_teleprompter,
+            teleprompter_commands::get_teleprompter_view,
+            teleprompter_commands::teleprompter_control,
+            teleprompter_commands::get_teleprompter_display,
+            teleprompter_commands::save_teleprompter_display,
+            teleprompter_commands::get_shortcuts,
+            teleprompter_commands::save_shortcuts,
         ])
         .build(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

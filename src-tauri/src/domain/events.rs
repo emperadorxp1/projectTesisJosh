@@ -6,6 +6,8 @@
 
 use serde::Serialize;
 
+use crate::domain::teleprompter::TeleprompterState;
+
 pub const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -80,6 +82,7 @@ pub enum AppEvent {
     SessionError { code: String, message: String },
     AudioLevel(AudioLevel),
     TranscriptionStatus(TranscriptionStatus),
+    ScriptPositionChanged(TeleprompterState),
 }
 
 impl AppEvent {
@@ -92,6 +95,7 @@ impl AppEvent {
             AppEvent::SessionError { .. } => "session_error",
             AppEvent::AudioLevel(_) => "audio_level",
             AppEvent::TranscriptionStatus(_) => "transcription_status",
+            AppEvent::ScriptPositionChanged(_) => "script_position_changed",
         }
     }
 }
