@@ -57,6 +57,11 @@ impl Default for SessionOptions {
     }
 }
 
+/// Crea el destino de los bloques una vez abiertas las fuentes (recibe el publicador de la
+/// sesión para emitir sus propios eventos con la misma secuencia).
+pub type FrameSinkFactory =
+    Box<dyn FnOnce(Arc<Publisher>, &[AudioSourceKind]) -> Box<dyn FrameSink> + Send>;
+
 #[derive(Default)]
 struct Control {
     stop: AtomicBool,
@@ -74,7 +79,7 @@ impl CaptureSession {
     pub fn start(
         backend: Arc<dyn AudioBackend>,
         sink: Arc<dyn EventSink>,
-        frames: Box<dyn FrameSink>,
+        make_frames: FrameSinkFactory,
         specs: Vec<SourceSpec>,
         opts: SessionOptions,
     ) -> AppResult<Self> {
@@ -96,6 +101,9 @@ impl CaptureSession {
                 tracing::info!(source = ?s.kind, "fuente abierta: {}", f.description);
             }
         }
+
+        let kinds: Vec<AudioSourceKind> = sources.iter().map(|s| s.kind).collect();
+        let frames = make_frames(publisher.clone(), &kinds);
 
         let control = Arc::new(Control::default());
         let worker = Worker {
@@ -411,6 +419,8 @@ impl Worker {
             dropped = self.sources.iter().map(|s| s.dropped_before).sum::<u64>(),
             "sesión de captura detenida; dispositivos liberados"
         );
+        // Cierra el último turno y espera (acotado) a los textos finales.
+        self.frames.finish();
         self.publisher.publish(status(SessionStatus::Stopped));
     }
 
@@ -620,6 +630,12 @@ mod tests {
             self.0.lock().unwrap().push(frame);
         }
     }
+    impl Frames {
+        fn factory(&self) -> FrameSinkFactory {
+            let f = self.clone();
+            Box::new(move |_, _| Box::new(f))
+        }
+    }
 
     fn fast() -> SessionOptions {
         SessionOptions {
@@ -657,7 +673,7 @@ mod tests {
         CaptureSession::start(
             backend.clone(),
             sink.clone(),
-            Box::new(frames.clone()),
+            frames.factory(),
             specs,
             fast(),
         )
@@ -923,7 +939,7 @@ mod tests {
         let session = CaptureSession::start(
             backend.clone(),
             sink.clone(),
-            Box::new(frames.clone()),
+            frames.factory(),
             vec![SourceSpec::Mic { device_id: None }],
             opts,
         )

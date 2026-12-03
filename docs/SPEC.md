@@ -297,7 +297,7 @@ Definir puertos Rust para `AudioSource`, `Transcriber`, `QuestionClassifier`, `A
 | `cancel_answer(question_id)` | Cancelar generación |
 | `set_provider_secret(provider, secret)` | Guardar credencial de forma segura; jamás devolverla al frontend |
 
-Eventos: `session_status`, `audio_level`, `transcript_partial`, `transcript_final`, `question_detected`, `answer_delta`, `answer_completed`, `script_position_changed`, `session_error`.
+Eventos: `session_status`, `audio_level`, `transcription_status` (añadido en la fase 3, D-021), `transcript_partial`, `transcript_final`, `question_detected`, `answer_delta`, `answer_completed`, `script_position_changed`, `session_error`.
 
 ```json
 {

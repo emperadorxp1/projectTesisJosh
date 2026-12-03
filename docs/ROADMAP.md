@@ -18,7 +18,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
 | 2 | Audio | completada (D-020) |
-| 3 | Transcripción | pendiente |
+| 3 | Transcripción | completada (D-022) |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
 | 6 | Asistente de preguntas | pendiente |
@@ -118,28 +118,29 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 3 — Transcripción · Estado: pendiente
+## Fase 3 — Transcripción · Estado: completada (validaciones reales diferidas, D-022)
 
 **Objetivo:** transcripción en tiempo real por fuente.
 **Spec relacionada:** SPEC §5.2, §6, §9.
 
 ### Tareas
-- [ ] Verificar API, modelos y formato de eventos vigentes del proveedor (no inventarlos).
-- [ ] Adaptador `Transcriber` configurable con eventos parciales, finales y errores.
-- [ ] Una sesión de transcripción por fuente activa.
-- [ ] Orden por IDs/secuencias; reemplazo de parciales sin duplicar texto.
-- [ ] Reconexión con backoff y jitter; reintentos acotados; sin buffer de audio pendiente ilimitado.
-- [ ] Parámetros de idioma (es/en) y términos técnicos si el proveedor lo soporta.
-- [ ] Eventos `transcript_partial`, `transcript_final`, `session_error`; vista de transcripción incremental.
-- [ ] Indicador de "IA no disponible" sin afectar al resto de la app.
-- [ ] Instrumentar timestamps de captura → transcripción.
+- [x] Verificar API, modelos y formato de eventos vigentes del proveedor (no inventarlos). — D-008 (verificado en la documentación oficial el 2026-12-02 y probado con clave real en la fase 0).
+- [ ] Adaptador `Transcriber` configurable con eventos parciales, finales y errores. — `RealtimeTranscriber` + `TranscriptionStream` (D-021); adaptador OpenAI con tests de mensajes y errores. Validado desde la app con clave real (2026-12-02): micrófono, 11 turnos, texto correcto según el usuario. Falta validar la fuente remota (0 turnos en la prueba; sin confirmar que sonara voz).
+- [x] Una sesión de transcripción por fuente activa. — Un trabajador y una conexión por fuente; activables por separado.
+- [x] Orden por IDs/secuencias; reemplazo de parciales sin duplicar texto. — Tests: un final por segmento, finales desordenados e ids únicos entre conexiones.
+- [ ] Reconexión con backoff y jitter; reintentos acotados; sin buffer de audio pendiente ilimitado. — (mock OK, falta validación real con la red desconectada)
+- [ ] Parámetros de idioma (es/en) y términos técnicos si el proveedor lo soporta. — Idiomas desde Ajustes (`languages`). Términos técnicos: no implementado; falta comprobar en la documentación oficial si `gpt-live-transcribe` admite `prompt` o vocabulario.
+- [x] Eventos `transcript_partial`, `transcript_final`, `session_error`; vista de transcripción incremental. — Más `transcription_status`. Vista en la pestaña Captura, ordenada por inicio de turno.
+- [x] Indicador de "IA no disponible" sin afectar al resto de la app. — Por fuente en el panel y en el indicador global; test de captura sin bloquear con la IA caída.
+- [x] Instrumentar timestamps de captura → transcripción. — p50/p95 de fin de voz → primer texto y → final en el log (sin contenido).
 
 ### Criterios de cierre
-- [ ] Texto parcial y final sin duplicados.
-- [ ] Fallos de red visibles para el usuario.
+- [x] Texto parcial y final sin duplicados. — Tests (un final por segmento, ids únicos entre conexiones) y prueba real con el micrófono: el usuario confirma texto correcto y sin duplicados.
+- [ ] Fallos de red visibles para el usuario. — Estado por fuente e indicador global probados con mocks (corte, reintentos agotados, clave inválida). **Diferida (D-022): prueba con la red desconectada.**
 
 ### QA
-- [ ] Medir latencia p50/p95; test de integración con transcriptor simulado; prueba con red desconectada.
+- [ ] Medir latencia p50/p95; test de integración con transcriptor simulado; prueba con red desconectada. — Latencia real (micrófono, 11 turnos, fin de voz → texto): primer texto p50 1,35 s / p95 1,74 s; final p50 1,64 s / p95 1,80 s (objetivo p95 ≤ 2 s cumplido). Tests de integración con transcriptor simulado OK. Red desconectada: pendiente.
+- [x] Revisión de seguridad: permisos solo `core:default`; logs con métricas y motivos de error filtrados (`redact`), sin texto transcrito ni clave (comprobado en el log de la prueba real); la clave solo se lee en el backend; no se guarda audio.
 
 ---
 

@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 import { commands } from "@/ipc/commands";
 import { useSessionStore } from "@/stores/session";
 
+import { aiDegraded } from "./TranscriptionStatus";
+
 const LABEL = {
   starting: "Iniciando captura…",
   running: "Capturando audio",
@@ -11,7 +13,7 @@ const LABEL = {
 
 /** Indicador global y siempre visible de captura real, con una forma directa de detenerla. */
 export function CaptureIndicator() {
-  const { status, demo, sessionId } = useSessionStore();
+  const { status, demo, sessionId, transcription } = useSessionStore();
   if (demo || !sessionId || status === "idle" || status === "stopped") return null;
   const capturing = status !== "paused";
   return (
@@ -25,6 +27,7 @@ export function CaptureIndicator() {
         className={capturing ? "size-2.5 animate-pulse rounded-full bg-destructive" : "size-2.5 rounded-full bg-muted-foreground"}
       />
       <span className="text-sm font-medium">{LABEL[status]}</span>
+      {aiDegraded(transcription) && <span className="text-xs text-destructive">IA no disponible</span>}
       <Button size="sm" variant="destructive" onClick={() => void commands.stopSession(sessionId)}>
         Detener
       </Button>

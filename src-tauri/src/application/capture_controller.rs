@@ -2,17 +2,10 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::application::capture_session::{CaptureSession, SessionOptions};
-use crate::domain::audio::{AudioApp, AudioDevices, AudioFrame, CaptureConfig};
-use crate::domain::ports::{AudioBackend, EventSink, FrameSink};
+use crate::application::capture_session::{CaptureSession, FrameSinkFactory, SessionOptions};
+use crate::domain::audio::{AudioApp, AudioDevices, CaptureConfig};
+use crate::domain::ports::{AudioBackend, EventSink};
 use crate::error::{AppError, AppResult};
-
-/// Destino provisional de los bloques de audio: se descartan (la transcripción llega en la fase 3).
-pub struct DiscardFrames;
-
-impl FrameSink for DiscardFrames {
-    fn push(&mut self, _frame: AudioFrame) {}
-}
 
 pub struct CaptureController {
     backend: Arc<dyn AudioBackend>,
@@ -50,8 +43,14 @@ impl CaptureController {
             .unwrap_or(false)
     }
 
-    /// Valida la configuración y arranca la captura. Devuelve el `session_id`.
-    pub fn start(&self, sink: Arc<dyn EventSink>, config: &CaptureConfig) -> AppResult<String> {
+    /// Valida la configuración y arranca la captura. `make_frames` crea el destino de los
+    /// bloques (la transcripción) cuando las fuentes ya están abiertas. Devuelve el `session_id`.
+    pub fn start(
+        &self,
+        sink: Arc<dyn EventSink>,
+        config: &CaptureConfig,
+        make_frames: FrameSinkFactory,
+    ) -> AppResult<String> {
         let specs = config.sources()?;
         let mut slot = self.slot()?;
         if slot.as_ref().is_some_and(|c| !c.is_finished()) {
@@ -64,7 +63,7 @@ impl CaptureController {
         let session = CaptureSession::start(
             self.backend.clone(),
             sink,
-            Box::new(DiscardFrames),
+            make_frames,
             specs,
             self.options.clone(),
         )?;
@@ -119,9 +118,18 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::domain::audio::{MicTarget, RemoteTarget};
+    use crate::domain::audio::{AudioFrame, MicTarget, RemoteTarget};
     use crate::domain::events::EventEnvelope;
+    use crate::domain::ports::FrameSink;
     use crate::infrastructure::audio::fake::FakeBackend;
+
+    struct Discard;
+    impl FrameSink for Discard {
+        fn push(&mut self, _frame: AudioFrame) {}
+    }
+    fn discard() -> FrameSinkFactory {
+        Box::new(|_, _| Box::new(Discard))
+    }
 
     struct NullSink;
     impl EventSink for NullSink {
@@ -143,6 +151,7 @@ mod tests {
             mic: Some(MicTarget { device_id: None }),
             remote: Some(RemoteTarget::System { device_id: None }),
             consent,
+            transcribe: Default::default(),
         }
     }
 
@@ -150,7 +159,7 @@ mod tests {
     fn rejects_without_consent_and_opens_nothing() {
         let (backend, c) = setup();
         assert!(matches!(
-            c.start(Arc::new(NullSink), &config(false)),
+            c.start(Arc::new(NullSink), &config(false), discard()),
             Err(AppError::Validation(_))
         ));
         assert_eq!(backend.shared.opens.load(Ordering::SeqCst), 0);
@@ -159,10 +168,12 @@ mod tests {
     #[test]
     fn only_one_session_at_a_time() {
         let (backend, c) = setup();
-        let id = c.start(Arc::new(NullSink), &config(true)).unwrap();
+        let id = c
+            .start(Arc::new(NullSink), &config(true), discard())
+            .unwrap();
         assert!(c.is_running());
         assert!(matches!(
-            c.start(Arc::new(NullSink), &config(true)),
+            c.start(Arc::new(NullSink), &config(true), discard()),
             Err(AppError::Conflict(_))
         ));
         assert!(c.stop("otra").is_err());
@@ -170,7 +181,9 @@ mod tests {
         assert!(!c.is_running());
         assert_eq!(backend.shared.active.load(Ordering::SeqCst), 0);
         c.stop(&id).unwrap(); // idempotente
-        let id2 = c.start(Arc::new(NullSink), &config(true)).unwrap();
+        let id2 = c
+            .start(Arc::new(NullSink), &config(true), discard())
+            .unwrap();
         assert_ne!(id, id2);
         c.shutdown();
         assert_eq!(backend.shared.active.load(Ordering::SeqCst), 0);
@@ -180,7 +193,9 @@ mod tests {
     fn pause_requires_matching_active_session() {
         let (_backend, c) = setup();
         assert!(c.set_paused("x", true).is_err());
-        let id = c.start(Arc::new(NullSink), &config(true)).unwrap();
+        let id = c
+            .start(Arc::new(NullSink), &config(true), discard())
+            .unwrap();
         c.set_paused(&id, true).unwrap();
         assert!(c.set_paused("otra", false).is_err());
         c.shutdown();

@@ -8,6 +8,7 @@ import {
   type AudioSourceKind,
   type EventEnvelope,
   type SessionStatus,
+  type TranscriptionStatus,
 } from "@/ipc/types";
 
 export interface Segment {
@@ -28,6 +29,8 @@ export interface SessionState {
   lastError: string | null;
   /** Último nivel recibido por fuente. */
   levels: Partial<Record<AudioSourceKind, AudioLevel>>;
+  /** Último estado de la transcripción por fuente. */
+  transcription: Partial<Record<AudioSourceKind, TranscriptionStatus>>;
 }
 
 export const initialSessionState: SessionState = {
@@ -38,6 +41,7 @@ export const initialSessionState: SessionState = {
   segments: [],
   lastError: null,
   levels: {},
+  transcription: {},
 };
 
 /** Máximo de segmentos en memoria: la transcripción no se guarda por defecto (D-003). */
@@ -67,6 +71,11 @@ export function applyEvent(state: SessionState, env: EventEnvelope): SessionStat
       };
     case "audio_level":
       return { ...next, levels: { ...next.levels, [env.payload.source]: env.payload } };
+    case "transcription_status":
+      return {
+        ...next,
+        transcription: { ...next.transcription, [env.payload.source]: env.payload },
+      };
     case "session_error":
       return { ...next, lastError: env.payload.message };
     case "transcript_partial":
