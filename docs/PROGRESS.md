@@ -4,8 +4,8 @@
 
 ## Estado actual
 
-- **Fase activa:** **Fase 7 — Modo híbrido** (en curso, D-030). Fases 0–6 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
-- **Rama:** `fase-7-modo-hibrido` (local, sin push). La fase 6 está fusionada en `main` (PR #5).
+- **Fase activa:** ninguna. Fases 0–7 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 8 — MVP release**.
+- **Rama:** `fase-7-modo-hibrido` subida a GitHub; falta el pull request a `main`.
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
@@ -19,24 +19,17 @@
 
 - **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 7 implementada (D-030):
-    - máquina de estados pura;
-    - `HybridService` y `HybridFeed`;
-    - cola de 5 preguntas;
-    - pausa automática (desactivada por defecto);
-    - «Retomar» con Ctrl+Shift+R;
-    - comandos `start_hybrid`/`stop_hybrid`/`hybrid_control`;
-    - tarjeta «Exposición con preguntas»;
-    - panel de preguntas en el teleprompter.
-  - Decisiones del usuario: respuesta dentro del teleprompter; inicio desde una tarjeta propia.
-- **Comandos ejecutados / resultados:**
-  - `cargo clippy -D warnings` 0 avisos; `cargo test` 177 OK + 1 ignorado (opt-in). Incluye 12 tests de la máquina y 3 E2E simulados con micrófono y audio remoto a la vez.
+  - Fase 7 cerrada (D-030, D-031). El usuario la probó con micrófono y audio de la reunión.
+  - Hallazgo: si la fuente remota elegida no recibe audio, la app no avisa (solo se ve en el registro). Queda como mejora para la fase 8.
+- **Comandos ejecutados / resultados (cierre):**
+  - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 177 OK + 1 ignorado (opt-in).
   - `npm run lint` / `typecheck` OK; `npm test` 70 OK.
+  - `npm run tauri build`: MSI 5,49 MiB + NSIS 4,10 MiB.
 
 ## Siguiente paso
 
-1. Prueba real del usuario: «Exposición con preguntas» con Zoom (o un vídeo que pregunte) mientras lee el guion; con y sin pausa automática; Ctrl+Shift+R.
-2. Si funciona: `/close-phase` (build, cierre en ROADMAP/DECISIONS, push y PR).
+1. Pull request `fase-7-modo-hibrido` → `main` y merge (comprobar la CI).
+2. `/next-phase` → Fase 8 (MVP release). Proponer medidores de nivel y el aviso «no llega audio de la reunión» en la tarjeta híbrida y el teleprompter.
 
 ## Bloqueos
 
@@ -44,7 +37,7 @@
 
 ## Pendiente de validación real (todo para la prueba final antes de la sustentación)
 
-- Fase 7 (D-030): prueba real con audio remoto y micrófono simultáneos (pendiente de la prueba del usuario).
+- Fase 7 (D-031): cola con varias preguntas reales seguidas (en la prueba real hubo una sola).
 
 - Fase 6 (D-028): latencia de punta a punta (final de la pregunta → primer texto) en una reunión real; corpus mayor y con transcripciones reales.
 

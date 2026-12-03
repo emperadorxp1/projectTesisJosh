@@ -371,3 +371,24 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - Solo las preguntas del audio remoto entran en el flujo híbrido; las manuales de la ventana del asistente se responden como antes, y si se lanzan durante una respuesta híbrida la sustituyen (queda como «respuesta cancelada»).
 - La latencia hasta el aviso incluye ahora la clasificación (~1 s) antes de que la máquina pida la respuesta, igual que en la fase 6.
 - La posición del guion se guarda en disco al terminar la sesión o pausar desde los controles; las pausas por pregunta solo la congelan en memoria.
+
+## D-031 — Cierre de la fase 7 · 2026-12-03 · Estado: Aceptada
+**Evidencia:**
+- Tests:
+  - Rust 177 + 1 opt-in. Incluye 12 de la máquina de estados (todas las transiciones del diagrama, cola llena, ids tardíos, pausa automática activada y desactivada, «Retomar» sin reanudar solo).
+  - 3 E2E simulados con micrófono y audio remoto a la vez por la cadena de sinks real y el modelo simulado: el cursor se congela con la pregunta, la respuesta aparece y al retomar sigue en la misma palabra.
+  - Interfaz 70: store, panel del teleprompter, tarjeta con consentimiento obligatorio.
+- Prueba real del usuario («Exposición con preguntas», micrófono HyperX y loopback de la salida predeterminada), confirmada con «funciona». Según el registro:
+  - se transcribieron 24 turnos del micrófono y 7 remotos;
+  - al cambiar la salida predeterminada de Windows, la app reabrió el audio remoto sola;
+  - se detectó una pregunta remota (clasificación 2,3 s) y el primer texto de la respuesta llegó 2,6 s después;
+  - la sesión terminó liberando los dispositivos, sin descartes.
+- `npm run tauri build`: MSI 5,49 MiB + NSIS 4,10 MiB.
+
+**Hallazgos:**
+- Al principio no aparecía el panel. El audio sonaba por otro dispositivo, y en la salida elegida entraban 0 fragmentos. La app no lo avisaba: solo se veía en el registro.
+- Se corrigió antes de la prueba: «Empezar exposición» se activaba sin consentimiento (el backend lo rechazaba igualmente).
+
+**Limitaciones:**
+- En la prueba real hubo una sola pregunta, así que la cola de varias preguntas solo se probó en simulación.
+- No hay medidores ni aviso de «no llega audio de la reunión» en la tarjeta ni en el teleprompter (mejora propuesta para la fase 8).

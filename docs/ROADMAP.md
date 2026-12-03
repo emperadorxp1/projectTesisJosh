@@ -22,7 +22,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 4 | Teleprompter básico | completada (D-024) |
 | 5 | Teleprompter por voz | completada (D-026) |
 | 6 | Asistente de preguntas | completada |
-| 7 | Modo híbrido | en curso |
+| 7 | Modo híbrido | completada (D-031) |
 | 8 | MVP release | pendiente |
 | 9 | V1.1 — Documentos y RAG | pendiente |
 | 10 | V1.2 — Ensayo y analítica | pendiente |
@@ -215,7 +215,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 7 — Modo híbrido · Estado: en curso
+## Fase 7 — Modo híbrido · Estado: completada
 
 **Objetivo:** exposición con asistencia de preguntas y retorno al guion.
 **Spec relacionada:** SPEC §5.6.
@@ -228,10 +228,10 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Retomar desde el cursor guardado (botón/atajo Ctrl+Shift+R).
 
 ### Criterios de cierre
-- [ ] Una pregunta interrumpe opcionalmente, la respuesta aparece y el guion retoma la posición. (mock OK, falta validación real)
+- [x] Una pregunta interrumpe opcionalmente, la respuesta aparece y el guion retoma la posición. (E2E simulado + prueba real del usuario, D-031)
 
 ### QA
-- [ ] Tests unitarios de la máquina de estados; prueba E2E con audio remoto y micrófono simultáneos. (unitarios y E2E simulado OK; falta la prueba real)
+- [x] Tests unitarios de la máquina de estados; prueba E2E con audio remoto y micrófono simultáneos. (12 unitarios, 3 E2E simulados y prueba real con micrófono y loopback, D-031)
 
 ---
 
