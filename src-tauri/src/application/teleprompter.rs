@@ -253,6 +253,9 @@ impl Teleprompter {
             } else {
                 None
             },
+            // Los rellena el servicio, que conoce la captura y el seguidor de voz.
+            listening: false,
+            searching: false,
         }
     }
 

@@ -1,6 +1,7 @@
 //! Caso de uso del teleprompter: un guion abierto a la vez, estado canónico en Rust y
 //! publicación de `script_position_changed` para todas las ventanas.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::application::publisher::Publisher;
 use crate::application::teleprompter::Teleprompter;
 use crate::application::voice::tracker::{TrackerConfig, Update, VoiceTracker};
-use crate::domain::events::{AppEvent, AudioSourceKind, EventEnvelope};
+use crate::domain::events::{AppEvent, AudioSourceKind, EventEnvelope, SessionStatus};
 use crate::domain::ports::EventSink;
 use crate::domain::script::{Script, words};
 use crate::domain::teleprompter::{TeleprompterAction, TeleprompterMode, TeleprompterState};
@@ -33,6 +34,8 @@ pub struct TeleprompterService {
     engine: Mutex<Option<Teleprompter>>,
     /// Seguidor de voz del guion abierto. Orden de bloqueo: `engine` y luego `tracker`.
     tracker: Mutex<Option<VoiceTracker>>,
+    /// Hay una captura en marcha (la informa `VoiceFeed`).
+    listening: AtomicBool,
     publisher: Publisher,
 }
 
@@ -63,6 +66,7 @@ impl TeleprompterService {
         Self {
             engine: Mutex::new(None),
             tracker: Mutex::new(None),
+            listening: AtomicBool::new(false),
             publisher: Publisher::new(sink, "teleprompter"),
         }
     }
@@ -112,12 +116,34 @@ impl TeleprompterService {
         *slot = Some(t);
         *lock(&self.tracker) = Some(tracker);
         drop(slot);
+        let state = self.decorate(state);
         self.publish(&state);
         (state, previous)
     }
 
     pub fn state(&self) -> Option<TeleprompterState> {
-        self.engine().as_ref().map(|t| t.state(Instant::now()))
+        let state = self.engine().as_ref().map(|t| t.state(Instant::now()))?;
+        Some(self.decorate(state))
+    }
+
+    /// Añade al estado del motor lo que solo sabe el servicio. No llamar con `engine` bloqueado.
+    fn decorate(&self, mut state: TeleprompterState) -> TeleprompterState {
+        let voice = state.mode == TeleprompterMode::Voice;
+        state.listening = voice && self.listening.load(Ordering::SeqCst);
+        state.searching = voice
+            && lock(&self.tracker)
+                .as_ref()
+                .is_some_and(|t| t.is_expanded());
+        state
+    }
+
+    /// La captura empezó o terminó: se publica para que la interfaz lo muestre.
+    pub fn set_listening(&self, on: bool) {
+        if self.listening.swap(on, Ordering::SeqCst) != on
+            && let Some(state) = self.state()
+        {
+            self.publish(&state);
+        }
     }
 
     /// Aplica una acción. Si la lectura queda parada (pausa, cambio de modo, navegación manual),
@@ -141,6 +167,7 @@ impl TeleprompterService {
             }
         }
         drop(slot);
+        let state = self.decorate(state);
         self.publish(&state);
         let save = (!state.playing).then(|| Self::saved(&state));
         Ok((state, save))
@@ -156,6 +183,7 @@ impl TeleprompterService {
         }
         let state = t.state(now);
         drop(slot);
+        let state = self.decorate(state);
         self.publish(&state);
         Some(Self::saved(&state))
     }
@@ -221,6 +249,7 @@ impl TeleprompterService {
         };
         let state = t.state(now);
         drop(slot);
+        let state = self.decorate(state);
         if publish {
             self.publish(&state);
         }
@@ -246,6 +275,11 @@ impl EventSink for VoiceFeed {
     fn emit(&self, envelope: &EventEnvelope) {
         self.inner.emit(envelope);
         let (segment, is_final) = match &envelope.event {
+            AppEvent::SessionStatus { status, .. } => {
+                let on = matches!(status, SessionStatus::Running | SessionStatus::Reconnecting);
+                self.teleprompter.set_listening(on);
+                return;
+            }
             AppEvent::TranscriptPartial(s) => (s, false),
             AppEvent::TranscriptFinal(s) => (s, true),
             _ => return,
@@ -367,9 +401,12 @@ mod tests {
         let svc = Arc::new(TeleprompterService::new(sink.clone()));
         svc.load(&voice_script(), None);
         let feed = VoiceFeed::new(Arc::new(MemorySink::default()), svc.clone());
-        let mut seq = crate::domain::events::EventSequencer::new("captura");
-        let mut say = |source, id: &str, text: &str| {
-            feed.emit(&seq.wrap(AppEvent::TranscriptFinal(segment(source, id, text))));
+        let seq = std::cell::RefCell::new(crate::domain::events::EventSequencer::new("captura"));
+        let say = |source, id: &str, text: &str| {
+            feed.emit(
+                &seq.borrow_mut()
+                    .wrap(AppEvent::TranscriptFinal(segment(source, id, text))),
+            );
         };
 
         // Fuera del modo voz, la voz no mueve el cursor.
@@ -409,10 +446,34 @@ mod tests {
             "sigue en la sección siguiente"
         );
 
+        // La captura informa de si escucha; tras resincronizar, se busca.
+        assert!(!svc.state().unwrap().listening);
+        feed.emit(&seq.borrow_mut().wrap(AppEvent::SessionStatus {
+            status: SessionStatus::Running,
+            demo: false,
+        }));
+        assert!(svc.state().unwrap().listening);
+        svc.control(&TeleprompterAction::Resync).unwrap();
+        assert!(svc.state().unwrap().searching);
+        say(
+            AudioSourceKind::LocalMic,
+            "m-5",
+            "hoy presento mi trabajo de tesis",
+        );
+        assert!(
+            !svc.state().unwrap().searching,
+            "encontrada la posición, deja de buscar"
+        );
+        feed.emit(&seq.borrow_mut().wrap(AppEvent::SessionStatus {
+            status: SessionStatus::Stopped,
+            demo: false,
+        }));
+        assert!(!svc.state().unwrap().listening);
+
         // En pausa, la voz no mueve el cursor.
         svc.control(&TeleprompterAction::Pause).unwrap();
         say(AudioSourceKind::LocalMic, "m-4", "de tesis sobre reuniones");
-        assert_eq!(svc.state().unwrap().word, 4);
+        assert_eq!(svc.state().unwrap().word, 6, "sigue tras «tesis»");
         assert!(
             sink.0
                 .lock()

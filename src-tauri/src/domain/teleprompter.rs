@@ -71,6 +71,10 @@ pub struct TeleprompterState {
     pub target_ms: Option<u64>,
     /// Confianza del seguimiento (solo en modo voz, fase 5).
     pub confidence: Option<f32>,
+    /// Modo voz: hay una captura en marcha que puede mover el cursor.
+    pub listening: bool,
+    /// Modo voz: buscando la posición en todo el guion (resincronización o fallos repetidos).
+    pub searching: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

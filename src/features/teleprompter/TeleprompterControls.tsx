@@ -72,16 +72,32 @@ export function TeleprompterControls({ state, position, elapsedMs, onAction, onV
         ))}
       </fieldset>
 
-      {state.mode === "voice" && (
-        <>
-          <span className="text-xs">
-            Seguimiento: <strong>{confidenceLabel(state.confidence)}</strong>
-          </span>
-          <Button size="sm" variant="outline" onClick={() => onAction({ action: "resync" })}>
-            Resincronizar
-          </Button>
-        </>
-      )}
+      {state.mode === "voice" &&
+        (state.listening ? (
+          <>
+            <span className="text-xs" role="status">
+              {state.searching ? (
+                "Buscando tu posición: lee una frase del guion…"
+              ) : (
+                <>
+                  Seguimiento: <strong>{confidenceLabel(state.confidence)}</strong>
+                </>
+              )}
+            </span>
+            <Button size="sm" variant="outline" disabled={state.searching} onClick={() => onAction({ action: "resync" })}>
+              Resincronizar
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-xs" role="status">
+              Micrófono detenido
+            </span>
+            <Button size="sm" variant="outline" onClick={onVoice}>
+              Volver a escuchar
+            </Button>
+          </>
+        ))}
 
       <label className="flex items-center gap-2">
         <span>Velocidad</span>

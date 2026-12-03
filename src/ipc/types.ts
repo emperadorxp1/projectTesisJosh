@@ -124,6 +124,10 @@ export interface TeleprompterState {
   remaining_ms: number;
   target_ms: number | null;
   confidence: number | null;
+  /** Modo voz: hay una captura en marcha que puede mover el cursor. */
+  listening: boolean;
+  /** Modo voz: buscando la posición en todo el guion. */
+  searching: boolean;
 }
 
 export type TeleprompterAction =

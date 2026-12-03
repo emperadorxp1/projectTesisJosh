@@ -40,6 +40,8 @@ const state: TeleprompterState = {
   remaining_ms: 0,
   target_ms: 60_000,
   confidence: null,
+  listening: false,
+  searching: false,
 };
 
 const view: TeleprompterView = {
@@ -131,18 +133,31 @@ describe("voice controls", () => {
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Resincronizar" })).not.toBeInTheDocument();
 
-    rerender(
+    const voice = (patch: Partial<TeleprompterState>) => (
       <TeleprompterControls
-        state={{ ...state, mode: "voice", confidence: 0.8 }}
+        state={{ ...state, mode: "voice", ...patch }}
         position={0}
         elapsedMs={0}
         onAction={onAction}
         onVoice={onVoice}
-      />,
+      />
     );
+    rerender(voice({ confidence: 0.8, listening: true }));
     expect(screen.getByText("alta")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Resincronizar" }));
     expect(onAction).toHaveBeenCalledWith({ action: "resync" });
+
+    // Buscando tras resincronizar: se indica y el botón queda desactivado.
+    rerender(voice({ listening: true, searching: true }));
+    expect(screen.getByText(/Buscando tu posición/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resincronizar" })).toBeDisabled();
+
+    // Con el micrófono detenido, se ofrece volver a escuchar (con consentimiento).
+    rerender(voice({ listening: false }));
+    expect(screen.getByText("Micrófono detenido")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resincronizar" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Volver a escuchar" }));
+    expect(onVoice).toHaveBeenCalledTimes(2);
   });
 
   it("labels confidence", () => {
