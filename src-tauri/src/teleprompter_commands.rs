@@ -95,7 +95,10 @@ pub fn dispatch_shortcut(app: &AppHandle, action: ShortcutAction) {
         let result = match action {
             ShortcutAction::Show => {
                 let prefs = lock(&state.display).map(|p| p.clone());
-                prefs.and_then(|p| windows::toggle_teleprompter(&app, &p))
+                // Puede crear la ventana de nuevo: hay que registrar los atajos de control.
+                let r = prefs.and_then(|p| windows::toggle_teleprompter(&app, &p));
+                refresh_shortcuts(&app);
+                r
             }
             ShortcutAction::Toggle => control(&state, &TeleprompterAction::Toggle).await.map(drop),
             ShortcutAction::NextSection => control(&state, &TeleprompterAction::NextSection)
@@ -114,13 +117,17 @@ pub fn dispatch_shortcut(app: &AppHandle, action: ShortcutAction) {
 
 /// Registra los atajos según el estado actual de la ventana del teleprompter.
 pub fn refresh_shortcuts(app: &AppHandle) -> Vec<ShortcutStatus> {
+    refresh_shortcuts_with(app, windows::teleprompter_open(app))
+}
+
+/// Igual que `refresh_shortcuts`, con el estado de la ventana indicado explícitamente
+/// (al destruirse, la ventana aún figura como abierta).
+pub fn refresh_shortcuts_with(app: &AppHandle, teleprompter_open: bool) -> Vec<ShortcutStatus> {
     let state = app.state::<AppState>();
     let config = lock(&state.shortcut_config)
         .map(|c| c.clone())
         .unwrap_or_default();
-    state
-        .shortcuts
-        .apply(app, &config, windows::teleprompter_open(app))
+    state.shortcuts.apply(app, &config, teleprompter_open)
 }
 
 #[tauri::command]

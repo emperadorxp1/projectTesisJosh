@@ -112,6 +112,11 @@ export function TeleprompterWindow() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      // El navegador interno abriría "Imprimir" (Ctrl+P / Ctrl+Shift+P): aquí no tiene sentido.
+      if (e.ctrlKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        return;
+      }
       if (e.ctrlKey || e.altKey || e.metaKey || isFormField(e.target, e.key)) return;
       const action = keyToAction(e.key);
       if (!action) return;

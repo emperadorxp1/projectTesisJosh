@@ -115,7 +115,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             // Al cerrar el teleprompter, se liberan los atajos de control.
             if window.label() == windows::TELEPROMPTER && matches!(event, WindowEvent::Destroyed) {
-                teleprompter_commands::refresh_shortcuts(window.app_handle());
+                teleprompter_commands::refresh_shortcuts_with(window.app_handle(), false);
             }
         })
         .invoke_handler(tauri::generate_handler![

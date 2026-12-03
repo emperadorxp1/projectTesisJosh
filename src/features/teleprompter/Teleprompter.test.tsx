@@ -168,6 +168,15 @@ describe("TeleprompterWindow", () => {
     expect(api.getTeleprompterView).toHaveBeenCalledTimes(2);
   });
 
+  it("blocks the print dialog shortcut", async () => {
+    render(<TeleprompterWindow />);
+    await screen.findByRole("heading", { name: "Defensa" });
+    const e = new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true, cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(api.teleprompterControl).not.toHaveBeenCalled();
+  });
+
   it("shows how to open a script when none is open", async () => {
     api.getTeleprompterView.mockResolvedValue(null);
     render(<TeleprompterWindow />);
