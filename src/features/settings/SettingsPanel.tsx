@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import type { Language } from "@/ipc/types";
 import { useSettingsStore } from "@/stores/settings";
 
+import { AssistantCard } from "./AssistantCard";
 import { ShortcutsCard } from "./ShortcutsCard";
 
 const LANGUAGES: { value: Language; label: string }[] = [
@@ -104,7 +105,7 @@ export function SettingsPanel() {
           </CardHeader>
           <CardContent className="grid gap-5">
             <div className="grid gap-2">
-              <Label htmlFor="ui-language">Idioma de la interfaz y de las respuestas</Label>
+              <Label htmlFor="ui-language">Idioma de la interfaz</Label>
               <select
                 id="ui-language"
                 className="h-9 w-48 rounded-md border bg-transparent px-2 text-sm"
@@ -149,6 +150,8 @@ export function SettingsPanel() {
           </CardContent>
         </Card>
       )}
+
+      <AssistantCard />
 
       <ShortcutsCard />
     </div>

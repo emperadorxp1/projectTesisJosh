@@ -222,6 +222,7 @@ pub fn dispatch_shortcut(app: &AppHandle, action: ShortcutAction) {
                 .await
                 .map(drop),
             ShortcutAction::Resume => control(&state, &TeleprompterAction::Resume).await.map(drop),
+            ShortcutAction::ShowAssistant => windows::toggle_assistant(&app),
         };
         if let Err(e) = result {
             tracing::info!(?action, "atajo sin efecto: {e}");

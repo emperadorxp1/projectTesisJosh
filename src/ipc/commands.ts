@@ -6,6 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
   AppInfo,
+  AssistantPrefs,
+  AssistantStatus,
   AudioApp,
   AudioDevices,
   CaptureConfig,
@@ -74,4 +76,14 @@ export const commands = {
   saveShortcuts: (config: ShortcutConfig) => call<ShortcutsView>("save_shortcuts", { config }),
   /** Modo voz: requiere consentimiento explícito; captura el micrófono si no hay captura en curso. */
   startVoiceMode: (consent: boolean) => call<TeleprompterState>("start_voice_mode", { consent }),
+  getAssistantStatus: () => call<AssistantStatus>("get_assistant_status"),
+  getAssistantPrefs: () => call<AssistantPrefs>("get_assistant_prefs"),
+  saveAssistantPrefs: (prefs: AssistantPrefs) =>
+    call<AssistantPrefs>("save_assistant_prefs", { prefs }),
+  openAssistant: () => call<void>("open_assistant"),
+  /** Pregunta manual o intervención seleccionada. Devuelve el id de la pregunta. */
+  askQuestion: (text: string) => call<number>("ask_question", { text }),
+  retryAnswer: (questionId: number) => call<void>("retry_answer", { questionId }),
+  cancelAnswer: (questionId: number) => call<void>("cancel_answer", { questionId }),
+  clearAssistant: () => call<void>("clear_assistant"),
 };

@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::application::assistant::service::AssistantService;
 use crate::application::capture_controller::CaptureController;
 use crate::application::demo_session::DemoSession;
 use crate::application::teleprompter_service::TeleprompterService;
@@ -25,4 +26,6 @@ pub struct AppState {
     pub shortcuts: ShortcutRegistry,
     /// Captura iniciada por el modo voz (se detiene al salir de él o al cerrar el teleprompter).
     pub voice_session: Mutex<Option<String>>,
+    /// Asistente de preguntas (contexto e historial solo en memoria).
+    pub assistant: Arc<AssistantService>,
 }

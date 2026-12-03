@@ -146,21 +146,24 @@ pub enum ShortcutAction {
     PrevSection,
     /// Retomar la lectura.
     Resume,
+    /// Mostrar u ocultar el asistente de preguntas.
+    ShowAssistant,
 }
 
 impl ShortcutAction {
-    pub const ALL: [ShortcutAction; 5] = [
+    pub const ALL: [ShortcutAction; 6] = [
         ShortcutAction::Show,
         ShortcutAction::Toggle,
         ShortcutAction::NextSection,
         ShortcutAction::PrevSection,
         ShortcutAction::Resume,
+        ShortcutAction::ShowAssistant,
     ];
 
     /// Los atajos de control solo se registran con el teleprompter abierto, para no quitar a
     /// otras apps combinaciones habituales (p. ej. Ctrl+Shift+flechas selecciona palabras).
     pub fn needs_teleprompter(&self) -> bool {
-        !matches!(self, ShortcutAction::Show)
+        !matches!(self, ShortcutAction::Show | ShortcutAction::ShowAssistant)
     }
 }
 
@@ -191,12 +194,32 @@ impl Default for ShortcutConfig {
                 b(ShortcutAction::NextSection, "ctrl+shift+ArrowRight"),
                 b(ShortcutAction::PrevSection, "ctrl+shift+ArrowLeft"),
                 b(ShortcutAction::Resume, "ctrl+shift+KeyR"),
+                b(ShortcutAction::ShowAssistant, "ctrl+shift+KeyA"),
             ],
         }
     }
 }
 
 impl ShortcutConfig {
+    /// Añade las acciones que falten (configuraciones guardadas por versiones anteriores) con su
+    /// combinación por defecto, o sin combinación si esa ya está en uso.
+    pub fn with_missing_defaults(mut self) -> Self {
+        for d in Self::default().bindings {
+            if self.bindings.iter().any(|b| b.action == d.action) {
+                continue;
+            }
+            let taken = self
+                .bindings
+                .iter()
+                .any(|b| b.accelerator.eq_ignore_ascii_case(&d.accelerator));
+            self.bindings.push(ShortcutBinding {
+                action: d.action,
+                accelerator: if taken { String::new() } else { d.accelerator },
+            });
+        }
+        self
+    }
+
     /// Una combinación por acción y sin repetir combinaciones.
     pub fn validate(&self) -> AppResult<()> {
         let mut actions = std::collections::HashSet::new();
@@ -243,6 +266,25 @@ mod tests {
         let c = ShortcutConfig::default();
         assert!(c.validate().is_ok());
         assert_eq!(c.bindings.len(), ShortcutAction::ALL.len());
+        let old = ShortcutConfig {
+            enabled: true,
+            bindings: vec![ShortcutBinding {
+                action: ShortcutAction::Show,
+                accelerator: "ctrl+shift+KeyA".into(),
+            }],
+        }
+        .with_missing_defaults();
+        assert_eq!(old.bindings.len(), ShortcutAction::ALL.len());
+        let assistant = old
+            .bindings
+            .iter()
+            .find(|b| b.action == ShortcutAction::ShowAssistant)
+            .unwrap();
+        assert_eq!(
+            assistant.accelerator, "",
+            "combinación ocupada: queda sin atajo"
+        );
+        assert!(old.validate().is_ok());
         let mut dup = c.clone();
         dup.bindings[1].accelerator = "CTRL+shift+KeyT".into();
         assert!(dup.validate().is_err());

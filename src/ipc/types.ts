@@ -199,7 +199,13 @@ export interface DisplayPrefs {
   always_on_top: boolean;
 }
 
-export type ShortcutAction = "show" | "toggle" | "next_section" | "prev_section" | "resume";
+export type ShortcutAction =
+  | "show"
+  | "toggle"
+  | "next_section"
+  | "prev_section"
+  | "resume"
+  | "show_assistant";
 
 export interface ShortcutBinding {
   action: ShortcutAction;
@@ -231,4 +237,64 @@ export interface ScriptPositionEnvelope {
   sequence: number;
   type: typeof SCRIPT_POSITION_EVENT;
   payload: TeleprompterState;
+}
+
+// ---- Asistente de preguntas (fase 6) ----
+
+export type QuestionOrigin = "auto" | "manual";
+export type AnswerBasis = "conversation" | "general" | "mixed" | "unknown";
+export type AnswerStatus = "completed" | "cancelled" | "failed";
+
+export interface DetectedQuestion {
+  question_id: number;
+  text: string;
+  source: AudioSourceKind | null;
+  origin: QuestionOrigin;
+  confidence: number | null;
+  category: string | null;
+}
+
+export interface AnswerDelta {
+  question_id: number;
+  delta: string;
+}
+
+export interface AnswerCompleted {
+  question_id: number;
+  status: AnswerStatus;
+  text: string;
+  basis: AnswerBasis;
+  message: string | null;
+}
+
+export type AssistantEvent =
+  | { type: "question_detected"; payload: DetectedQuestion }
+  | { type: "answer_delta"; payload: AnswerDelta }
+  | { type: "answer_completed"; payload: AnswerCompleted };
+
+export const ASSISTANT_EVENT_NAMES: readonly AssistantEvent["type"][] = [
+  "question_detected",
+  "answer_delta",
+  "answer_completed",
+];
+
+export type AssistantEnvelope = {
+  schema_version: number;
+  session_id: string;
+  sequence: number;
+} & AssistantEvent;
+
+export interface AssistantPrefs {
+  auto_detect: boolean;
+  include_mic: boolean;
+  classify_model: string;
+  answer_model: string;
+  reasoning_effort: "" | "none" | "minimal" | "low" | "medium" | "high";
+  answer_language: "auto" | Language;
+  min_confidence: number;
+}
+
+export interface AssistantStatus {
+  available: boolean;
+  reason: string | null;
 }
