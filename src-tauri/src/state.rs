@@ -23,4 +23,6 @@ pub struct AppState {
     pub display: Mutex<DisplayPrefs>,
     pub shortcut_config: Mutex<ShortcutConfig>,
     pub shortcuts: ShortcutRegistry,
+    /// Captura iniciada por el modo voz (se detiene al salir de él o al cerrar el teleprompter).
+    pub voice_session: Mutex<Option<String>>,
 }

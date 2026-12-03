@@ -77,6 +77,7 @@ pub fn run() {
                 display: Mutex::new(display),
                 shortcut_config: Mutex::new(shortcut_config),
                 shortcuts: ShortcutRegistry::default(),
+                voice_session: Mutex::new(None),
             });
 
             // Atajos globales, registrados solo desde Rust.
@@ -116,6 +117,11 @@ pub fn run() {
             // Al cerrar el teleprompter, se liberan los atajos de control.
             if window.label() == windows::TELEPROMPTER && matches!(event, WindowEvent::Destroyed) {
                 teleprompter_commands::refresh_shortcuts_with(window.app_handle(), false);
+                // Cerrar el teleprompter apaga el micrófono del modo voz.
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    teleprompter_commands::leave_voice_mode(&app).await;
+                });
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -143,6 +149,7 @@ pub fn run() {
             teleprompter_commands::save_teleprompter_display,
             teleprompter_commands::get_shortcuts,
             teleprompter_commands::save_shortcuts,
+            teleprompter_commands::start_voice_mode,
         ])
         .build(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

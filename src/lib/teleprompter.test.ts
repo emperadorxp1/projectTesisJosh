@@ -27,6 +27,8 @@ const base: TeleprompterState = {
   remaining_ms: 0,
   target_ms: null,
   confidence: null,
+  listening: false,
+  searching: false,
 };
 
 describe("livePosition", () => {

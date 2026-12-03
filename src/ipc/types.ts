@@ -106,7 +106,7 @@ export interface CaptureConfig {
 
 // ---- Teleprompter y guiones (fase 4) ----
 
-export type TeleprompterMode = "manual" | "timed";
+export type TeleprompterMode = "manual" | "timed" | "voice";
 
 /** Estado canónico del teleprompter (Rust). Con `playing` en modo temporizado, la interfaz
  * interpola la posición con su reloj monotónico a partir de `position`. */
@@ -124,6 +124,10 @@ export interface TeleprompterState {
   remaining_ms: number;
   target_ms: number | null;
   confidence: number | null;
+  /** Modo voz: hay una captura en marcha que puede mover el cursor. */
+  listening: boolean;
+  /** Modo voz: buscando la posición en todo el guion. */
+  searching: boolean;
 }
 
 export type TeleprompterAction =
@@ -137,7 +141,8 @@ export type TeleprompterAction =
   | { action: "step"; delta: number }
   | { action: "seek"; section: number; word: number }
   | { action: "set_mode"; mode: TeleprompterMode }
-  | { action: "set_wpm"; wpm: number };
+  | { action: "set_wpm"; wpm: number }
+  | { action: "resync" };
 
 export const MIN_WPM = 80;
 export const MAX_WPM = 220;

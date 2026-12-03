@@ -191,3 +191,56 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - La ventana transparente y la opacidad se probaron solo en Windows 11.
 - Un hilo de 250 ms detecta el final del guion en modo temporizado durante toda la vida de la app (coste despreciable).
 - Si una combinación está ocupada por otra app, el plugin informa del fallo, pero no se ha probado un conflicto real.
+
+## D-025 — Seguimiento del guion por voz (fase 5) · 2026-12-03 · Estado: Aceptada
+**Contexto:** SPEC §5.5 pide un seguimiento determinista y testeable (D-004), sin LLM, con histéresis, resincronización y en el que solo el micrófono local mueva el cursor.
+**Decisión:**
+- **Normalización** (`application/voice/normalize.rs`): minúsculas, sin acentos ni puntuación, y números escritos con palabras convertidos a cifras en español e inglés («dos mil veinticuatro» = `2024`, «treinta y dos» = `32`). Las listas («uno dos tres») no se suman. Cada token conserva su rango de palabras originales.
+- **Alineador** (`aligner.rs`): alineación local (Smith-Waterman) a nivel de palabra. Una coincidencia suma la similitud; una palabra distinta resta 0,6; una palabra dicha de más resta 0,4; una del guion saltada resta 0,5. Similitud de palabras: distancia de Levenshtein normalizada con umbral 0,75. Las palabras de 3 letras o menos y las cifras solo coinciden si son idénticas.
+- **Seguidor** (`tracker.rs`), valores iniciales:
+  - consulta de las últimas 8 palabras (finales más el parcial en curso);
+  - ventana de 20 tokens hacia atrás y 60 hacia delante;
+  - para mover el cursor hacen falta 3 coincidencias, de ellas 2 en lo recién dicho, y confianza ≥ 0,45;
+  - penalización de 0,02 por token de distancia;
+  - saltos de más de 30 tokens o retrocesos de más de 3: confianza ≥ 0,65, sin ambigüedad (otra coincidencia a más de 8 tokens con ≥ 90 % de la puntuación) y dos hipótesis finales seguidas;
+  - los parciales nunca hacen retroceder;
+  - tras 3 hipótesis finales fallidas, o con «Resincronizar», se busca en todo el guion y basta una hipótesis.
+- **Integración:**
+  - un `VoiceFeed` (`EventSink`) reenvía al teleprompter las transcripciones de `local_mic` de cualquier captura;
+  - la voz solo mueve el cursor en modo voz y en marcha;
+  - la navegación manual recoloca el seguidor;
+  - `script_position_changed` incluye `confidence`.
+- **Activación** (decisión del usuario): desde el teleprompter, con consentimiento explícito. Si no hay captura en curso, se captura solo el micrófono predeterminado y se transcribe. Salir del modo voz o cerrar el teleprompter la detiene. Hace falta tener desactivado el modo demo y una clave de OpenAI.
+- **Turnos cortos en modo voz** (decisión del usuario; ajuste de D-021 solo para este modo): cierre con 500 ms de silencio, turno mínimo de 600 ms, corte en la primera pausa de 200 ms a partir de 3 s de voz y corte forzado a los 5 s. Mismo coste por minuto.
+**Batería de regresión** (`voice/corpus.rs`): guion propio de unas 330 palabras, 20 lecturas simuladas por escenario, con parciales y finales por turnos de 3–11 palabras. Aciertos a ±5 palabras:
+
+| Escenario | Aciertos | Error máx. |
+|---|---|---|
+| Literal | 100 % | 2 |
+| Errores de transcripción (12 % letras cambiadas, 5 % palabras perdidas, 6 % muletillas) | 99,9 % | 7 |
+| Pausas | 100 % | 2 |
+| Omisiones (se salta 10–19 palabras en el 12 % de los turnos) | 96,8 % | 66 |
+| Repeticiones | 100 % | 4 |
+| Improvisación | 100 % | 3 |
+| Números dichos con palabras | 100 % | 2 |
+| Todo combinado | 99,0 % | 16 |
+
+**Consecuencias:** los umbrales son hipótesis ajustadas con lecturas simuladas; falta validarlos leyendo de verdad con el micrófono. Las omisiones son el caso más débil: tras un salto pueden pasar varios turnos hasta recuperar la posición, sobre todo con frases que se repiten en el guion. El seguimiento de paráfrasis queda fuera del alcance (SPEC §5.5).
+
+## D-026 — Cierre de la fase 5 · 2026-12-03 · Estado: Aceptada
+**Evidencia:**
+- Tests: Rust 134 (normalización, alineador, seguidor, servicio con `VoiceFeed` y batería de regresión). Interfaz 53 (modo voz con consentimiento, resincronización, estados de micrófono).
+- Batería simulada: 96,8–100 % a ±5 palabras (D-025).
+- Prueba real del usuario con micrófono y OpenAI:
+  - el texto sigue la lectura;
+  - «Resincronizar» salta a la parte leída;
+  - la voz de un vídeo o de Zoom no mueve el texto;
+  - al salir del modo voz o cerrar el teleprompter, el micrófono se apaga.
+- `npm run tauri build`: MSI 4,89 MiB + NSIS 3,63 MiB.
+
+**Hallazgo corregido:** tras pulsar «Detener» en el indicador, el teleprompter seguía en modo voz sin decir que el micrófono estaba apagado, y «Resincronizar» parecía no funcionar. Ahora el estado lleva `listening` (lo informa `VoiceFeed` a partir de `session_status`) y `searching`. La interfaz muestra «Micrófono detenido» con «Volver a escuchar», y «Buscando tu posición…» durante la resincronización.
+
+**Limitaciones:**
+- En la prueba real no se midió el porcentaje de puntos de control; el ≥ 95 % es de la batería simulada.
+- El modo voz usa el micrófono predeterminado del sistema.
+- Si la ventana del teleprompter se abre con una captura ya en marcha, `listening` no se conoce hasta el siguiente cambio de estado de la captura.

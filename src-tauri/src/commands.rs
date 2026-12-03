@@ -8,8 +8,10 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::application::demo_session::DemoSession;
+use crate::application::teleprompter_service::VoiceFeed;
 use crate::application::transcription::pipeline::TranscriptionOptions;
 use crate::application::transcription::sink_factory;
+use crate::audio::turns::TurnConfig;
 use crate::domain::audio::{AudioApp, AudioDevices, CaptureConfig};
 use crate::domain::events::SCHEMA_VERSION;
 use crate::domain::ports::{Provider, RealtimeTranscriber};
@@ -120,7 +122,7 @@ pub fn stop_demo(state: State<'_, AppState>) -> AppResult<()> {
     Ok(())
 }
 
-fn demo_running(state: &AppState) -> bool {
+pub(crate) fn demo_running(state: &AppState) -> bool {
     state
         .demo
         .lock()
@@ -129,7 +131,7 @@ fn demo_running(state: &AppState) -> bool {
 }
 
 /// Las operaciones de audio bloquean (COM, apertura de dispositivos): fuera del hilo principal.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> AppResult<T> + Send + 'static,
 ) -> AppResult<T> {
     tauri::async_runtime::spawn_blocking(f)
@@ -156,7 +158,18 @@ pub async fn start_session(
     state: State<'_, AppState>,
     config: CaptureConfig,
 ) -> AppResult<String> {
-    if demo_running(&state) {
+    start_capture(app, &state, config, None).await
+}
+
+/// Arranque común de la captura (pestaña Captura y modo voz del teleprompter). `turns` permite
+/// otros turnos (el modo voz usa turnos cortos, D-025).
+pub(crate) async fn start_capture(
+    app: AppHandle,
+    state: &AppState,
+    config: CaptureConfig,
+    turns: Option<TurnConfig>,
+) -> AppResult<String> {
+    if demo_running(state) {
         return Err(AppError::Conflict(
             "detén la demo antes de capturar audio real".into(),
         ));
@@ -177,11 +190,16 @@ pub async fn start_session(
         connector,
         TranscriptionOptions {
             languages: settings.transcription_languages.clone(),
+            turns: turns.unwrap_or_default(),
             ..Default::default()
         },
     );
     let c = state.capture.clone();
-    let sink = Arc::new(TauriEventSink::new(app));
+    // Las transcripciones del micrófono también llegan al teleprompter (modo voz).
+    let sink = Arc::new(VoiceFeed::new(
+        Arc::new(TauriEventSink::new(app)),
+        state.teleprompter.clone(),
+    ));
     let id = blocking(move || c.start(sink, &config, factory)).await?;
     tracing::info!("captura iniciada");
     Ok(id)

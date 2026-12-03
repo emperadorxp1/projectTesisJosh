@@ -7,3 +7,4 @@ pub mod publisher;
 pub mod teleprompter;
 pub mod teleprompter_service;
 pub mod transcription;
+pub mod voice;

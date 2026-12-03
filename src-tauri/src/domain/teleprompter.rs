@@ -15,6 +15,8 @@ pub enum TeleprompterMode {
     Manual,
     /// Avance automático a `wpm` palabras por minuto.
     Timed,
+    /// El cursor sigue la voz del micrófono (fase 5).
+    Voice,
 }
 
 /// Acciones de control (SPEC §6: pausar, reanudar, cambiar de modo, reposicionar…).
@@ -43,6 +45,8 @@ pub enum TeleprompterAction {
     SetWpm {
         wpm: u32,
     },
+    /// Modo voz: buscar la posición en todo el guion con lo próximo que se diga.
+    Resync,
 }
 
 /// Estado publicado en `script_position_changed`. Con `playing` y modo temporizado, la interfaz
@@ -67,6 +71,10 @@ pub struct TeleprompterState {
     pub target_ms: Option<u64>,
     /// Confianza del seguimiento (solo en modo voz, fase 5).
     pub confidence: Option<f32>,
+    /// Modo voz: hay una captura en marcha que puede mover el cursor.
+    pub listening: bool,
+    /// Modo voz: buscando la posición en todo el guion (resincronización o fallos repetidos).
+    pub searching: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -32,6 +32,8 @@ pub struct Teleprompter {
     anchor: f64,
     run: Run,
     elapsed_before: Duration,
+    /// Confianza de la última hipótesis de voz.
+    confidence: Option<f32>,
 }
 
 impl Teleprompter {
@@ -53,6 +55,7 @@ impl Teleprompter {
             anchor: 0.0,
             run: Run::Stopped,
             elapsed_before: Duration::ZERO,
+            confidence: None,
         }
     }
 
@@ -189,6 +192,8 @@ impl Teleprompter {
                 self.rebase(now);
                 self.wpm = (*wpm).clamp(MIN_WPM, MAX_WPM);
             }
+            // La resincronización la gestiona el seguidor de voz; el cursor no cambia aquí.
+            TeleprompterAction::Resync => {}
         }
         // Al llegar al final en modo temporizado, se detiene solo.
         if self.mode == TeleprompterMode::Timed
@@ -243,8 +248,27 @@ impl Teleprompter {
             elapsed_ms: self.elapsed(now).as_millis() as u64,
             remaining_ms: (remaining_words * 60_000.0 / self.wpm as f64) as u64,
             target_ms: self.target_ms,
-            confidence: None,
+            confidence: if self.mode == TeleprompterMode::Voice {
+                self.confidence
+            } else {
+                None
+            },
+            // Los rellena el servicio, que conoce la captura y el seguidor de voz.
+            listening: false,
+            searching: false,
         }
+    }
+
+    pub fn mode(&self) -> TeleprompterMode {
+        self.mode
+    }
+
+    /// Modo voz: el seguidor fija la palabra siguiente por leer.
+    pub fn set_voice_position(&mut self, word: Option<usize>, confidence: f32, now: Instant) {
+        if let Some(word) = word {
+            self.set_anchor(word as f64, now);
+        }
+        self.confidence = Some(confidence);
     }
 }
 
@@ -447,6 +471,41 @@ mod tests {
         assert_eq!(t.position(Instant::now()), 50.0);
         t.restore(3, 1e9);
         assert_eq!(t.position(Instant::now()), 99.0);
+    }
+
+    #[test]
+    fn voice_mode_moves_only_by_voice() {
+        let text = n_words(100);
+        let mut t = Teleprompter::new(&script(&[&text]));
+        let t0 = Instant::now();
+        t.apply(
+            &TeleprompterAction::SetMode {
+                mode: TeleprompterMode::Voice,
+            },
+            t0,
+        );
+        t.apply(&TeleprompterAction::Start, t0);
+        assert_eq!(
+            t.position(ms(t0, 60_000)),
+            0.0,
+            "el tiempo no mueve el cursor"
+        );
+        t.set_voice_position(Some(40), 0.8, ms(t0, 1_000));
+        let s = t.state(ms(t0, 2_000));
+        assert_eq!(
+            (s.position, s.confidence, s.playing),
+            (40.0, Some(0.8), true)
+        );
+        assert_eq!(s.elapsed_ms, 2_000, "el cronómetro sigue");
+        t.set_voice_position(None, 0.2, ms(t0, 3_000));
+        assert_eq!(t.state(ms(t0, 3_000)).position, 40.0);
+        t.apply(
+            &TeleprompterAction::SetMode {
+                mode: TeleprompterMode::Manual,
+            },
+            ms(t0, 3_000),
+        );
+        assert_eq!(t.state(ms(t0, 3_000)).confidence, None);
     }
 
     #[test]
