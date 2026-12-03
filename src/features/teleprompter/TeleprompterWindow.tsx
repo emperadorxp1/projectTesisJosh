@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
+import { useAppEvents } from "@/hooks/useAppEvents";
 import { commands } from "@/ipc/commands";
 import { subscribeToScriptPosition } from "@/ipc/events";
 import type { AppError, DisplayPrefs, TeleprompterAction, TeleprompterState, TeleprompterView } from "@/ipc/types";
@@ -58,6 +60,10 @@ export function TeleprompterWindow() {
   const [prefs, setPrefs] = useState<DisplayPrefs>(DEFAULT_PREFS);
   const [showSettings, setShowSettings] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askVoice, setAskVoice] = useState(false);
+  const [voiceConsent, setVoiceConsent] = useState(false);
+  // Estado de la captura (indicador de micrófono activo con botón para detenerla).
+  useAppEvents();
   // Reloj de la interfaz para el cronómetro y el progreso (el texto se anima aparte).
   const [now, setNow] = useState(() => performance.now());
   const saveTimer = useRef<number | undefined>(undefined);
@@ -127,6 +133,16 @@ export function TeleprompterWindow() {
     return () => window.removeEventListener("keydown", onKey);
   }, [control]);
 
+  async function activateVoice() {
+    setError(null);
+    try {
+      await commands.startVoiceMode(voiceConsent);
+      setAskVoice(false);
+    } catch (e) {
+      setError((e as AppError).message);
+    }
+  }
+
   function changePrefs(next: DisplayPrefs) {
     setPrefs(next);
     window.clearTimeout(saveTimer.current);
@@ -146,6 +162,7 @@ export function TeleprompterWindow() {
       <header className="grid gap-2 border-b border-current/20 p-2">
         <div className="flex items-center justify-between gap-2">
           <h1 className="truncate text-sm font-medium">{view ? view.title : "Teleprompter"}</h1>
+          <CaptureIndicator />
           <Button size="sm" variant="ghost" aria-expanded={showSettings} onClick={() => setShowSettings((v) => !v)}>
             Pantalla
           </Button>
@@ -156,7 +173,32 @@ export function TeleprompterWindow() {
             position={livePosition(state, syncedAt, now)}
             elapsedMs={liveElapsed(state, syncedAt, now)}
             onAction={control}
+            onVoice={() => {
+              setVoiceConsent(false);
+              setAskVoice(true);
+            }}
           />
+        )}
+        {askVoice && (
+          <div role="dialog" aria-label="Activar modo voz" className="grid gap-2 rounded-lg border border-current/30 p-3 text-sm">
+            <p>
+              El modo voz escucha tu micrófono y lo envía a OpenAI para transcribirlo; el texto avanza
+              según lo que lees. No se guarda audio. Solo tu micrófono mueve el texto, nunca el audio
+              de la reunión. Si ya hay una captura en curso, se usa esa.
+            </p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={voiceConsent} onChange={(e) => setVoiceConsent(e.target.checked)} />
+              Acepto que se capture y transcriba mi micrófono
+            </label>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={!voiceConsent} onClick={() => void activateVoice()}>
+                Activar modo voz
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAskVoice(false)}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
         )}
         {showSettings && <DisplaySettings prefs={prefs} onChange={changePrefs} />}
         {error && (
@@ -271,7 +313,11 @@ function ScriptText({ view, state, syncedAt, prefs, onAction }: TextProps) {
       <div style={{ transform: prefs.mirror ? "scaleX(-1)" : undefined }} className="h-full">
         <div
           ref={content}
-          className="relative mx-auto will-change-transform [&_[data-current]]:text-amber-400"
+          className={
+            state.mode === "voice"
+              ? "relative mx-auto transition-transform duration-500 ease-out will-change-transform [&_[data-current]]:text-amber-400"
+              : "relative mx-auto will-change-transform [&_[data-current]]:text-amber-400"
+          }
           style={{ width: `${prefs.width_pct}%`, fontSize: prefs.font_size, lineHeight: prefs.line_height }}
           onClick={(e) => {
             const t = (e.target as HTMLElement).closest<HTMLElement>("[data-index]");

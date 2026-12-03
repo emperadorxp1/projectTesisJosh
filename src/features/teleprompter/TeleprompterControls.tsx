@@ -8,6 +8,22 @@ interface Props {
   position: number;
   elapsedMs: number;
   onAction: (action: TeleprompterAction) => void;
+  /** Pide activar el modo voz (necesita consentimiento). */
+  onVoice: () => void;
+}
+
+const MODES = [
+  { mode: "manual", label: "Manual" },
+  { mode: "timed", label: "Temporizado" },
+  { mode: "voice", label: "Voz" },
+] as const;
+
+/** Confianza del seguimiento por voz en palabras. */
+export function confidenceLabel(c: number | null): string {
+  if (c === null) return "esperando voz";
+  if (c >= 0.75) return "alta";
+  if (c >= 0.45) return "media";
+  return "baja";
 }
 
 export function playLabel(s: TeleprompterState): "Pausar" | "Reanudar" | "Iniciar" {
@@ -16,7 +32,7 @@ export function playLabel(s: TeleprompterState): "Pausar" | "Reanudar" | "Inicia
 }
 
 /** Controles del teleprompter. Todos accesibles por teclado y con nombre accesible. */
-export function TeleprompterControls({ state, position, elapsedMs, onAction }: Props) {
+export function TeleprompterControls({ state, position, elapsedMs, onAction, onVoice }: Props) {
   const label = playLabel(state);
   const pct = progressPct(state, position);
   const overTarget = state.target_ms !== null && elapsedMs > state.target_ms;
@@ -43,18 +59,29 @@ export function TeleprompterControls({ state, position, elapsedMs, onAction }: P
 
       <fieldset className="flex items-center gap-1 rounded-lg border px-2 py-1">
         <legend className="sr-only">Modo</legend>
-        {(["manual", "timed"] as const).map((m) => (
-          <label key={m} className="flex items-center gap-1">
+        {MODES.map(({ mode, label }) => (
+          <label key={mode} className="flex items-center gap-1">
             <input
               type="radio"
               name="teleprompter-mode"
-              checked={state.mode === m}
-              onChange={() => onAction({ action: "set_mode", mode: m })}
+              checked={state.mode === mode}
+              onChange={() => (mode === "voice" ? onVoice() : onAction({ action: "set_mode", mode }))}
             />
-            {m === "manual" ? "Manual" : "Temporizado"}
+            {label}
           </label>
         ))}
       </fieldset>
+
+      {state.mode === "voice" && (
+        <>
+          <span className="text-xs">
+            Seguimiento: <strong>{confidenceLabel(state.confidence)}</strong>
+          </span>
+          <Button size="sm" variant="outline" onClick={() => onAction({ action: "resync" })}>
+            Resincronizar
+          </Button>
+        </>
+      )}
 
       <label className="flex items-center gap-2">
         <span>Velocidad</span>

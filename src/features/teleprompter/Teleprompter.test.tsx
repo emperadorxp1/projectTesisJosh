@@ -10,17 +10,20 @@ const api = vi.hoisted(() => ({
   getTeleprompterDisplay: vi.fn(),
   saveTeleprompterDisplay: vi.fn(),
   teleprompterControl: vi.fn(),
+  startVoiceMode: vi.fn(),
+  stopSession: vi.fn(),
 }));
 vi.mock("@/ipc/commands", () => ({ commands: api }));
 const events = vi.hoisted(() => ({ handler: null as null | ((e: unknown) => void) }));
 vi.mock("@/ipc/events", () => ({
+  subscribeToAppEvents: () => Promise.resolve(() => undefined),
   subscribeToScriptPosition: (h: (e: unknown) => void) => {
     events.handler = h;
     return Promise.resolve(() => undefined);
   },
 }));
 
-import { playLabel, TeleprompterControls } from "./TeleprompterControls";
+import { confidenceLabel, playLabel, TeleprompterControls } from "./TeleprompterControls";
 import { keyToAction, TeleprompterWindow } from "./TeleprompterWindow";
 
 const state: TeleprompterState = {
@@ -78,7 +81,7 @@ describe("TeleprompterControls", () => {
 
   it("sends actions from accessible controls", async () => {
     const onAction = vi.fn();
-    render(<TeleprompterControls state={state} position={2} elapsedMs={70_000} onAction={onAction} />);
+    render(<TeleprompterControls state={state} position={2} elapsedMs={70_000} onAction={onAction} onVoice={vi.fn()} />);
     const user = userEvent.setup();
     const bar = screen.getByRole("toolbar", { name: "Controles del teleprompter" });
 
@@ -107,12 +110,46 @@ describe("TeleprompterControls", () => {
   it("pause and resume use explicit actions", async () => {
     const onAction = vi.fn();
     const { rerender } = render(
-      <TeleprompterControls state={{ ...state, playing: true }} position={1} elapsedMs={0} onAction={onAction} />,
+      <TeleprompterControls state={{ ...state, playing: true }} position={1} elapsedMs={0} onAction={onAction} onVoice={vi.fn()} />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
-    rerender(<TeleprompterControls state={{ ...state, position: 1 }} position={1} elapsedMs={0} onAction={onAction} />);
+    rerender(<TeleprompterControls state={{ ...state, position: 1 }} position={1} elapsedMs={0} onAction={onAction} onVoice={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Reanudar" }));
     expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ action: "pause" }, { action: "resume" }]);
+  });
+});
+
+describe("voice controls", () => {
+  it("asks for consent instead of switching directly, and shows resync and confidence", async () => {
+    const onAction = vi.fn();
+    const onVoice = vi.fn();
+    const { rerender } = render(
+      <TeleprompterControls state={state} position={0} elapsedMs={0} onAction={onAction} onVoice={onVoice} />,
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Voz" }));
+    expect(onVoice).toHaveBeenCalledTimes(1);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Resincronizar" })).not.toBeInTheDocument();
+
+    rerender(
+      <TeleprompterControls
+        state={{ ...state, mode: "voice", confidence: 0.8 }}
+        position={0}
+        elapsedMs={0}
+        onAction={onAction}
+        onVoice={onVoice}
+      />,
+    );
+    expect(screen.getByText("alta")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Resincronizar" }));
+    expect(onAction).toHaveBeenCalledWith({ action: "resync" });
+  });
+
+  it("labels confidence", () => {
+    expect(confidenceLabel(null)).toBe("esperando voz");
+    expect(confidenceLabel(0.9)).toBe("alta");
+    expect(confidenceLabel(0.5)).toBe("media");
+    expect(confidenceLabel(0.2)).toBe("baja");
   });
 });
 
@@ -174,6 +211,30 @@ describe("TeleprompterWindow", () => {
     const e = new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true, cancelable: true });
     window.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
+    expect(api.teleprompterControl).not.toHaveBeenCalled();
+  });
+
+  it("voice mode needs explicit consent and reports backend errors", async () => {
+    api.startVoiceMode.mockRejectedValueOnce({
+      code: "validation",
+      message: "el modo voz transcribe con OpenAI: desactiva el modo demo en Ajustes",
+    });
+    render(<TeleprompterWindow />);
+    await screen.findByRole("heading", { name: "Defensa" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("radio", { name: "Voz" }));
+    const dialog = screen.getByRole("dialog", { name: "Activar modo voz" });
+    const activate = within(dialog).getByRole("button", { name: "Activar modo voz" });
+    expect(activate).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox", { name: /Acepto/ }));
+    await user.click(activate);
+    expect(api.startVoiceMode).toHaveBeenCalledWith(true);
+    expect(await screen.findByRole("alert")).toHaveTextContent("desactiva el modo demo");
+    expect(screen.getByRole("dialog", { name: "Activar modo voz" })).toBeInTheDocument();
+
+    api.startVoiceMode.mockResolvedValueOnce({ ...state, mode: "voice" });
+    await user.click(activate);
+    expect(screen.queryByRole("dialog", { name: "Activar modo voz" })).not.toBeInTheDocument();
     expect(api.teleprompterControl).not.toHaveBeenCalled();
   });
 

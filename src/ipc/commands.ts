@@ -72,4 +72,6 @@ export const commands = {
     call<DisplayPrefs>("save_teleprompter_display", { prefs }),
   getShortcuts: () => call<ShortcutsView>("get_shortcuts"),
   saveShortcuts: (config: ShortcutConfig) => call<ShortcutsView>("save_shortcuts", { config }),
+  /** Modo voz: requiere consentimiento explícito; captura el micrófono si no hay captura en curso. */
+  startVoiceMode: (consent: boolean) => call<TeleprompterState>("start_voice_mode", { consent }),
 };
