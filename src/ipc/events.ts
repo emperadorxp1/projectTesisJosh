@@ -4,6 +4,8 @@ import {
   APP_EVENT_NAMES,
   ASSISTANT_EVENT_NAMES,
   type AssistantEnvelope,
+  HYBRID_EVENT,
+  type HybridEnvelope,
   SCRIPT_POSITION_EVENT,
   type EventEnvelope,
   type ScriptPositionEnvelope,
@@ -34,4 +36,9 @@ export async function subscribeToAssistantEvents(
     ASSISTANT_EVENT_NAMES.map((name) => listen<AssistantEnvelope>(name, (e) => handler(e.payload))),
   );
   return () => unlisteners.forEach((u) => u());
+}
+
+/** Estado de la exposición con preguntas (modo híbrido). */
+export function subscribeToHybrid(handler: (envelope: HybridEnvelope) => void): Promise<UnlistenFn> {
+  return listen<HybridEnvelope>(HYBRID_EVENT, (e) => handler(e.payload));
 }

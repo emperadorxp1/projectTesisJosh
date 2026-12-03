@@ -2,11 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { Button } from "@/components/ui/button";
 import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
+import { QuestionPanel } from "@/features/hybrid/QuestionPanel";
+import { useHybrid } from "@/hooks/useHybrid";
 import { useAppEvents } from "@/hooks/useAppEvents";
 import { commands } from "@/ipc/commands";
 import { subscribeToScriptPosition } from "@/ipc/events";
-import type { AppError, DisplayPrefs, TeleprompterAction, TeleprompterState, TeleprompterView } from "@/ipc/types";
+import type {
+  AppError,
+  DisplayPrefs,
+  HybridAction,
+  TeleprompterAction,
+  TeleprompterState,
+  TeleprompterView,
+} from "@/ipc/types";
 import { liveElapsed, livePosition, offsetAt, wordOffsets } from "@/lib/teleprompter";
+import { useAssistantStore } from "@/stores/assistant";
+import { isHybridActive, useHybridStore } from "@/stores/hybrid";
 import { useTeleprompterStore } from "@/stores/teleprompter";
 
 import { DisplaySettings } from "./DisplaySettings";
@@ -64,6 +75,10 @@ export function TeleprompterWindow() {
   const [voiceConsent, setVoiceConsent] = useState(false);
   // Estado de la captura (indicador de micrófono activo con botón para detenerla).
   useAppEvents();
+  // Exposición con preguntas: aviso, respuesta sugerida y retorno al guion.
+  useHybrid(true);
+  const hybrid = useHybridStore((s) => s.state);
+  const answers = useAssistantStore((s) => s.items);
   // Reloj de la interfaz para el cronómetro y el progreso (el texto se anima aparte).
   const [now, setNow] = useState(() => performance.now());
   const saveTimer = useRef<number | undefined>(undefined);
@@ -132,6 +147,14 @@ export function TeleprompterWindow() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [control]);
+
+  const hybridAction = useCallback((action: HybridAction) => {
+    commands.hybridControl(action).catch((e: AppError) => setError(e.message));
+  }, []);
+
+  const setAutoPause = useCallback((auto_pause: boolean) => {
+    commands.saveHybridPrefs({ auto_pause }).catch((e: AppError) => setError(e.message));
+  }, []);
 
   async function activateVoice() {
     setError(null);
@@ -214,6 +237,14 @@ export function TeleprompterWindow() {
         <p className="m-auto max-w-sm p-4 text-center opacity-80">
           No hay ningún guion abierto. Ábrelo desde la pestaña «Guion» de la ventana principal.
         </p>
+      )}
+      {hybrid && isHybridActive(hybrid) && (
+        <QuestionPanel
+          state={hybrid}
+          answer={answers.find((q) => q.id === hybrid.current?.question_id)}
+          onAction={hybridAction}
+          onAutoPause={setAutoPause}
+        />
       )}
     </div>
   );

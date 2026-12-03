@@ -5,15 +5,12 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
 import { CapturePanel } from "@/features/capture/CapturePanel";
+import { HybridCard } from "@/features/hybrid/HybridCard";
 import { DemoPanel } from "@/features/meeting/DemoPanel";
 import { ScriptEditor } from "@/features/script/ScriptEditor";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { useAppEvents } from "@/hooks/useAppEvents";
 import { commands } from "@/ipc/commands";
-
-const MODES = [
-  { title: "Híbrido", description: "Exposición con asistencia de preguntas y retorno al guion.", phase: 7 },
-];
 
 export default function App() {
   useAppEvents();
@@ -65,15 +62,7 @@ export default function App() {
               </CardDescription>
             </CardHeader>
           </Card>
-          {MODES.map((m) => (
-            <Card key={m.title} aria-disabled className="opacity-70">
-              <CardHeader>
-                <CardTitle>{m.title}</CardTitle>
-                <CardDescription>{m.description}</CardDescription>
-                <CardDescription className="text-xs">Disponible en la fase {m.phase}.</CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
+          <HybridCard />
         </TabsContent>
 
         <TabsContent value="capture" className="pt-2">
