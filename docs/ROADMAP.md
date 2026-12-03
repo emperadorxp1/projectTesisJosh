@@ -19,7 +19,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 1 | Base del proyecto | completada |
 | 2 | Audio | completada (D-020) |
 | 3 | Transcripción | completada (D-022) |
-| 4 | Teleprompter básico | pendiente |
+| 4 | Teleprompter básico | completada (D-024) |
 | 5 | Teleprompter por voz | pendiente |
 | 6 | Asistente de preguntas | pendiente |
 | 7 | Modo híbrido | pendiente |
@@ -144,10 +144,10 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 4 — Teleprompter básico · Estado: en curso
+## Fase 4 — Teleprompter básico · Estado: completada
 
 **Objetivo:** teleprompter manual y temporizado, offline.
-**Spec relacionada:** SPEC §5.5, §7, §8. Decisiones: D-023.
+**Spec relacionada:** SPEC §5.5, §7, §8. Decisiones: D-023, D-024.
 
 ### Tareas
 - [x] Editor de guion por secciones (títulos, orden), guardado local de borradores (`scripts`, `script_sections`, `save_script`). Pestaña «Guion»; borrador en memoria al cambiar de pestaña; revisión por guardado.
@@ -159,11 +159,11 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 - [x] Atajos globales configurables (SPEC §8). Activados por defecto; los de control solo con el teleprompter abierto; aviso si una combinación está ocupada.
 
 ### Criterios de cierre
-- [ ] Guion editable y lectura offline. (Implementado y probado con tests; falta la prueba manual en la app sin conexión.)
-- [ ] Pausa y navegación conservan el cursor. (Tests de Rust y React OK; falta comprobarlo en la app.)
+- [x] Guion editable y lectura offline. Evidencia: tests de `ScriptStore` y `ScriptEditor`; prueba manual del usuario con la red desconectada (crear, guardar y leer en el teleprompter).
+- [x] Pausa y navegación conservan el cursor. Evidencia: tests `pause_keeps_cursor_and_resume_continues`, `changing_speed_or_mode_keeps_position`, `sections_navigation_and_seek`; prueba manual del usuario (pausa/reanudación en modo temporizado y posición conservada al cerrar y reabrir).
 
 ### QA
-- [ ] Tests React de controles/navegación/accesibilidad; prueba sin conexión y sin Zoom. (Tests React OK; falta la prueba manual.)
+- [x] Tests React de controles/navegación/accesibilidad (`Teleprompter.test.tsx`, `ScriptEditor.test.tsx`, `ShortcutsCard.test.tsx`: roles, nombres accesibles, barra de progreso, teclado); prueba manual sin conexión y sin Zoom hecha por el usuario, con atajos globales incluidos.
 
 ---
 

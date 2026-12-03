@@ -4,38 +4,31 @@
 
 ## Estado actual
 
-- **Fase activa:** **Fase 4 — Teleprompter básico** (en curso). Fases 0–3 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
-- **Rama:** `fase-4-teleprompter` (sale de `main` con la fase 3, PR #2).
+- **Fase activa:** ninguna. Fases 0–4 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 5 — Teleprompter por voz**.
+- **Rama:** `fase-4-teleprompter` subida a GitHub; falta el pull request a `main` (lo hace el usuario).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
   - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
   - Transcripción: `application/transcription` e `infrastructure/transcription`.
   - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
-  - UI: pestañas Captura (`src/features/capture`) y Guion (`src/features/script`); ventana del teleprompter en `src/features/teleprompter`.
+  - UI: pestañas Captura y Guion; ventana del teleprompter en `src/features/teleprompter`.
 
 ## Última sesión
 
-- **Fecha:** 2026-12-02
+- **Fecha:** 2026-12-03
 - **Hecho:**
-  - Fase 3 integrada en `main` (PR #2).
-  - Fase 4 implementada (D-023):
-    - guiones en SQLite con revisión;
-    - motor sin deriva en Rust;
-    - ventana flotante con preferencias;
-    - controles, cronómetro y progreso;
-    - posición guardada;
-    - atajos globales configurables, activados por defecto.
-  - Prueba manual del usuario (OK): sin conexión, temporizado con pausa y reanudación, atajos globales y posición conservada al reabrir.
-  - Corrección: tras cerrar el teleprompter y reabrirlo con Ctrl+Shift+T, los atajos de control no se registraban y Ctrl+Shift+P abría «Imprimir». Ahora se registran al recrear la ventana y se liberan al cerrarla, y el teleprompter bloquea Ctrl+P / Ctrl+Shift+P. Commit `44c39ca`.
-- **Comandos ejecutados / resultados (`/close-phase 4` interrumpido):**
+  - Fase 4 cerrada (D-023, D-024).
+  - El usuario la probó en la app: sin conexión, temporizado con pausa, atajos globales y posición al reabrir.
+  - Arreglo de Ctrl+Shift+P tras reabrir el teleprompter, confirmado por el usuario.
+- **Comandos ejecutados / resultados (cierre):**
   - `cargo fmt --check` OK; `clippy -D warnings` 0 avisos; `cargo test` 114 OK + 1 ignorado.
   - `npm run lint` / `typecheck` OK; `npm test` 50 OK.
-  - `npm run tauri build` **sin ejecutar** (el usuario interrumpió para apagar el PC).
+  - `npm run tauri build`: MSI 4,76 MiB + NSIS 3,52 MiB.
 
 ## Siguiente paso
 
-1. Usuario: confirmar que Ctrl+Shift+P pausa y reanuda tras cerrar el teleprompter y reabrirlo con Ctrl+Shift+T.
-2. Retomar `/close-phase 4`: `npm run tauri build`, marcar criterios en ROADMAP, registrar el cierre en DECISIONS, commit y push de `fase-4-teleprompter` (todavía sin push).
+1. Usuario: pull request `fase-4-teleprompter` → `main` y merge (comprobar la CI).
+2. `/next-phase` → Fase 5.
 
 ## Bloqueos
 

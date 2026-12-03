@@ -179,3 +179,15 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - **Ventana:** segunda ventana de Tauri `teleprompter`, creada al abrir un guion. Es transparente para poder regular la opacidad, y "siempre visible" es opcional (desactivado por defecto). No se oculta a la captura de pantalla.
 - **Atajos:** `tauri-plugin-global-shortcut` 2.4 (Apache-2.0/MIT), registrado solo desde Rust, sin paquete JS ni permisos para la interfaz. Activados por defecto (decisión del usuario) con las combinaciones de SPEC §8 y configurables en Ajustes. "Mostrar teleprompter" está siempre registrado; los de control solo con la ventana abierta, para no quitar a otras apps combinaciones como Ctrl+Shift+flechas. Si una combinación está ocupada, se informa por atajo y la app sigue.
 **Consecuencias:** SPEC §6 queda actualizado con los nombres reales. El modo voz (fase 5) reutiliza el motor añadiendo `TeleprompterMode::Voice` y la confianza.
+
+## D-024 — Cierre de la fase 4 · 2026-12-03 · Estado: Aceptada
+**Contexto:** la fase 4 exige un guion editable con lectura offline, y que la pausa y la navegación conserven el cursor.
+**Evidencia:**
+- Tests: Rust 114 (motor con reloj simulado: sin deriva tras 10 000 consultas, pausa, velocidad, secciones, restauración por revisión; almacén de guiones). Interfaz 50 (controles, teclado, editor, atajos, ventana).
+- Prueba manual del usuario sin conexión y sin Zoom: creación y lectura del guion, modo temporizado con pausa y reanudación, atajos globales con otra app en primer plano, posición conservada al cerrar y reabrir.
+- `npm run tauri build`: MSI 4,76 MiB + NSIS 3,52 MiB.
+**Hallazgo corregido:** al cerrar el teleprompter con la X y reabrirlo con Ctrl+Shift+T, los atajos de control no se registraban, así que Ctrl+Shift+P llegaba a WebView2 y abría «Imprimir». Ahora los atajos se recalculan al recrear la ventana y se liberan al destruirla, con el estado explícito porque en `Destroyed` la ventana aún figura como abierta. Además, el teleprompter bloquea Ctrl+P y Ctrl+Shift+P. El usuario confirmó el arreglo.
+**Limitaciones:**
+- La ventana transparente y la opacidad se probaron solo en Windows 11.
+- Un hilo de 250 ms detecta el final del guion en modo temporizado durante toda la vida de la app (coste despreciable).
+- Si una combinación está ocupada por otra app, el plugin informa del fallo, pero no se ha probado un conflicto real.
