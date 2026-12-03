@@ -103,3 +103,127 @@ export interface CaptureConfig {
   /** Qué fuentes se transcriben. */
   transcribe: { mic: boolean; remote: boolean };
 }
+
+// ---- Teleprompter y guiones (fase 4) ----
+
+export type TeleprompterMode = "manual" | "timed";
+
+/** Estado canónico del teleprompter (Rust). Con `playing` en modo temporizado, la interfaz
+ * interpola la posición con su reloj monotónico a partir de `position`. */
+export interface TeleprompterState {
+  script_id: string;
+  revision: number;
+  mode: TeleprompterMode;
+  wpm: number;
+  playing: boolean;
+  section: number;
+  word: number;
+  position: number;
+  total_words: number;
+  elapsed_ms: number;
+  remaining_ms: number;
+  target_ms: number | null;
+  confidence: number | null;
+}
+
+export type TeleprompterAction =
+  | { action: "start" }
+  | { action: "pause" }
+  | { action: "resume" }
+  | { action: "toggle" }
+  | { action: "restart" }
+  | { action: "next_section" }
+  | { action: "prev_section" }
+  | { action: "step"; delta: number }
+  | { action: "seek"; section: number; word: number }
+  | { action: "set_mode"; mode: TeleprompterMode }
+  | { action: "set_wpm"; wpm: number };
+
+export const MIN_WPM = 80;
+export const MAX_WPM = 220;
+export const DEFAULT_WPM = 140;
+
+export interface SectionDraft {
+  title: string;
+  content: string;
+}
+
+export interface ScriptDraft {
+  id: string | null;
+  title: string;
+  language: Language;
+  target_minutes: number | null;
+  sections: SectionDraft[];
+}
+
+export interface Script {
+  id: string;
+  title: string;
+  language: Language;
+  target_minutes: number | null;
+  revision: number;
+  sections: { id: string; title: string; content: string }[];
+}
+
+export interface ScriptSummary {
+  id: string;
+  title: string;
+  revision: number;
+  updated_at: string;
+  sections: number;
+  words: number;
+}
+
+/** Guion abierto en el teleprompter: palabras por sección, tokenizadas en Rust. */
+export interface TeleprompterView {
+  script_id: string;
+  title: string;
+  revision: number;
+  sections: { title: string; words: string[] }[];
+  state: TeleprompterState;
+}
+
+export interface DisplayPrefs {
+  font_size: number;
+  width_pct: number;
+  line_height: number;
+  opacity: number;
+  theme: "dark" | "light";
+  reading_line_pct: number;
+  mirror: boolean;
+  always_on_top: boolean;
+}
+
+export type ShortcutAction = "show" | "toggle" | "next_section" | "prev_section" | "resume";
+
+export interface ShortcutBinding {
+  action: ShortcutAction;
+  accelerator: string;
+}
+
+export interface ShortcutConfig {
+  enabled: boolean;
+  bindings: ShortcutBinding[];
+}
+
+export interface ShortcutStatus {
+  action: ShortcutAction;
+  accelerator: string;
+  state: "active" | "disabled" | "waiting" | "error";
+  message: string | null;
+}
+
+export interface ShortcutsView {
+  config: ShortcutConfig;
+  status: ShortcutStatus[];
+}
+
+export const SCRIPT_POSITION_EVENT = "script_position_changed";
+
+export interface ScriptPositionEnvelope {
+  schema_version: number;
+  session_id: string;
+  sequence: number;
+  type: typeof SCRIPT_POSITION_EVENT;
+  payload: TeleprompterState;
+}

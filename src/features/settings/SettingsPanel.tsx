@@ -9,6 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import type { Language } from "@/ipc/types";
 import { useSettingsStore } from "@/stores/settings";
 
+import { ShortcutsCard } from "./ShortcutsCard";
+
 const LANGUAGES: { value: Language; label: string }[] = [
   { value: "es", label: "Español" },
   { value: "en", label: "Inglés" },
@@ -147,6 +149,8 @@ export function SettingsPanel() {
           </CardContent>
         </Card>
       )}
+
+      <ShortcutsCard />
     </div>
   );
 }

@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   deleteProviderSecret: vi.fn(),
 }));
 vi.mock("@/ipc/commands", () => ({ commands: api }));
+// Los atajos tienen su propio test (ShortcutsCard.test.tsx).
+vi.mock("./ShortcutsCard", () => ({ ShortcutsCard: () => null }));
 
 import { useSettingsStore } from "@/stores/settings";
 

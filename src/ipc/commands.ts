@@ -3,7 +3,23 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import type { AppError, AppInfo, AudioApp, AudioDevices, CaptureConfig, Settings } from "./types";
+import type {
+  AppError,
+  AppInfo,
+  AudioApp,
+  AudioDevices,
+  CaptureConfig,
+  DisplayPrefs,
+  Script,
+  ScriptDraft,
+  ScriptSummary,
+  Settings,
+  ShortcutConfig,
+  ShortcutsView,
+  TeleprompterAction,
+  TeleprompterState,
+  TeleprompterView,
+} from "./types";
 
 export type ProviderId = "openai";
 
@@ -43,4 +59,17 @@ export const commands = {
   stopSession: (sessionId: string) => call<void>("stop_session", { sessionId }),
   setCapturePaused: (sessionId: string, paused: boolean) =>
     call<void>("set_capture_paused", { sessionId, paused }),
+  listScripts: () => call<ScriptSummary[]>("list_scripts"),
+  getScript: (id: string) => call<Script>("get_script", { id }),
+  saveScript: (draft: ScriptDraft) => call<Script>("save_script", { draft }),
+  deleteScript: (id: string) => call<void>("delete_script", { id }),
+  openTeleprompter: (scriptId: string) => call<TeleprompterView>("open_teleprompter", { scriptId }),
+  getTeleprompterView: () => call<TeleprompterView | null>("get_teleprompter_view"),
+  teleprompterControl: (action: TeleprompterAction) =>
+    call<TeleprompterState>("teleprompter_control", { action }),
+  getTeleprompterDisplay: () => call<DisplayPrefs>("get_teleprompter_display"),
+  saveTeleprompterDisplay: (prefs: DisplayPrefs) =>
+    call<DisplayPrefs>("save_teleprompter_display", { prefs }),
+  getShortcuts: () => call<ShortcutsView>("get_shortcuts"),
+  saveShortcuts: (config: ShortcutConfig) => call<ShortcutsView>("save_shortcuts", { config }),
 };

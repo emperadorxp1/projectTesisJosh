@@ -5,13 +5,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CaptureIndicator } from "@/features/capture/CaptureIndicator";
 import { CapturePanel } from "@/features/capture/CapturePanel";
 import { DemoPanel } from "@/features/meeting/DemoPanel";
+import { ScriptEditor } from "@/features/script/ScriptEditor";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { useAppEvents } from "@/hooks/useAppEvents";
 import { commands } from "@/ipc/commands";
 
 const MODES = [
   { title: "Reunión", description: "Transcripción, preguntas detectadas y respuestas sugeridas.", phase: 6 },
-  { title: "Exposición", description: "Teleprompter manual, temporizado o guiado por voz.", phase: 4 },
+  { title: "Exposición", description: "Teleprompter manual o temporizado (pestaña Guion). Guiado por voz en la fase 5.", phase: 4 },
   { title: "Híbrido", description: "Exposición con asistencia de preguntas y retorno al guion.", phase: 7 },
 ];
 
@@ -40,6 +41,7 @@ export default function App() {
         <TabsList>
           <TabsTrigger value="home">Inicio</TabsTrigger>
           <TabsTrigger value="capture">Captura</TabsTrigger>
+          <TabsTrigger value="script">Guion</TabsTrigger>
           <TabsTrigger value="demo">Demo</TabsTrigger>
           <TabsTrigger value="settings">Ajustes</TabsTrigger>
         </TabsList>
@@ -58,6 +60,10 @@ export default function App() {
 
         <TabsContent value="capture" className="pt-2">
           <CapturePanel />
+        </TabsContent>
+
+        <TabsContent value="script" className="pt-2">
+          <ScriptEditor />
         </TabsContent>
 
         <TabsContent value="demo" className="pt-2">

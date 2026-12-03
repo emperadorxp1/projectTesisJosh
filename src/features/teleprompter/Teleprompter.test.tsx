@@ -1,0 +1,176 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ScriptPositionEnvelope, TeleprompterState, TeleprompterView } from "@/ipc/types";
+import { initialTeleprompter, useTeleprompterStore } from "@/stores/teleprompter";
+
+const api = vi.hoisted(() => ({
+  getTeleprompterView: vi.fn(),
+  getTeleprompterDisplay: vi.fn(),
+  saveTeleprompterDisplay: vi.fn(),
+  teleprompterControl: vi.fn(),
+}));
+vi.mock("@/ipc/commands", () => ({ commands: api }));
+const events = vi.hoisted(() => ({ handler: null as null | ((e: unknown) => void) }));
+vi.mock("@/ipc/events", () => ({
+  subscribeToScriptPosition: (h: (e: unknown) => void) => {
+    events.handler = h;
+    return Promise.resolve(() => undefined);
+  },
+}));
+
+import { playLabel, TeleprompterControls } from "./TeleprompterControls";
+import { keyToAction, TeleprompterWindow } from "./TeleprompterWindow";
+
+const state: TeleprompterState = {
+  script_id: "s1",
+  revision: 1,
+  mode: "manual",
+  wpm: 140,
+  playing: false,
+  section: 0,
+  word: 0,
+  position: 0,
+  total_words: 5,
+  elapsed_ms: 0,
+  remaining_ms: 0,
+  target_ms: 60_000,
+  confidence: null,
+};
+
+const view: TeleprompterView = {
+  script_id: "s1",
+  title: "Defensa",
+  revision: 1,
+  sections: [
+    { title: "Intro", words: ["Buenos", "días"] },
+    { title: "Cierre", words: ["Muchas", "gracias", "a todos"] },
+  ],
+  state,
+};
+
+function envelope(sequence: number, payload: Partial<TeleprompterState>): ScriptPositionEnvelope {
+  return {
+    schema_version: 1,
+    session_id: "teleprompter",
+    sequence,
+    type: "script_position_changed",
+    payload: { ...state, ...payload },
+  };
+}
+
+beforeEach(() => {
+  Object.values(api).forEach((f) => f.mockReset());
+  useTeleprompterStore.setState(initialTeleprompter);
+  api.getTeleprompterView.mockResolvedValue(view);
+  api.getTeleprompterDisplay.mockRejectedValue({ code: "internal", message: "x" });
+  api.teleprompterControl.mockResolvedValue(state);
+  events.handler = null;
+});
+
+describe("TeleprompterControls", () => {
+  it("labels the main button by state", () => {
+    expect(playLabel(state)).toBe("Iniciar");
+    expect(playLabel({ ...state, position: 3 })).toBe("Reanudar");
+    expect(playLabel({ ...state, playing: true })).toBe("Pausar");
+  });
+
+  it("sends actions from accessible controls", async () => {
+    const onAction = vi.fn();
+    render(<TeleprompterControls state={state} position={2} elapsedMs={70_000} onAction={onAction} />);
+    const user = userEvent.setup();
+    const bar = screen.getByRole("toolbar", { name: "Controles del teleprompter" });
+
+    await user.click(within(bar).getByRole("button", { name: "Iniciar" }));
+    await user.click(within(bar).getByRole("button", { name: "Sección siguiente" }));
+    await user.click(within(bar).getByRole("button", { name: "Sección anterior" }));
+    await user.click(within(bar).getByRole("button", { name: "Reiniciar" }));
+    await user.click(within(bar).getByRole("radio", { name: "Temporizado" }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual([
+      { action: "start" },
+      { action: "next_section" },
+      { action: "prev_section" },
+      { action: "restart" },
+      { action: "set_mode", mode: "timed" },
+    ]);
+
+    expect(screen.getByRole("progressbar", { name: "Progreso del guion" })).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByLabelText("Tiempo transcurrido")).toHaveTextContent("1:10");
+    // 3 palabras restantes a 140 ppm ≈ 1 s.
+    expect(screen.getByLabelText("Tiempo restante estimado")).toHaveTextContent("−0:01");
+    // Pasado el objetivo, se marca.
+    expect(screen.getByLabelText("Duración objetivo").className).toContain("text-destructive");
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "140 palabras por minuto");
+  });
+
+  it("pause and resume use explicit actions", async () => {
+    const onAction = vi.fn();
+    const { rerender } = render(
+      <TeleprompterControls state={{ ...state, playing: true }} position={1} elapsedMs={0} onAction={onAction} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
+    rerender(<TeleprompterControls state={{ ...state, position: 1 }} position={1} elapsedMs={0} onAction={onAction} />);
+    await userEvent.click(screen.getByRole("button", { name: "Reanudar" }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ action: "pause" }, { action: "resume" }]);
+  });
+});
+
+describe("keyboard", () => {
+  it("maps keys to actions", () => {
+    expect(keyToAction(" ")).toEqual({ action: "toggle" });
+    expect(keyToAction("PageDown")).toEqual({ action: "next_section" });
+    expect(keyToAction("ArrowLeft")).toEqual({ action: "step", delta: -1 });
+    expect(keyToAction("Home")).toEqual({ action: "restart" });
+    expect(keyToAction("a")).toBeNull();
+  });
+});
+
+describe("store", () => {
+  it("ignores stale events and flags script changes", () => {
+    const s = useTeleprompterStore.getState();
+    s.setView(view, 0);
+    expect(s.apply(envelope(5, { position: 2 }), 10)).toBe(false);
+    expect(useTeleprompterStore.getState().state?.position).toBe(2);
+    expect(s.apply(envelope(4, { position: 1 }), 20)).toBe(false);
+    expect(useTeleprompterStore.getState().state?.position).toBe(2);
+    expect(s.apply(envelope(6, { revision: 2 }), 30)).toBe(true);
+  });
+});
+
+describe("TeleprompterWindow", () => {
+  it("renders the script and navigates with keyboard and clicks", async () => {
+    render(<TeleprompterWindow />);
+    expect(await screen.findByRole("heading", { name: "Defensa" })).toBeInTheDocument();
+    const text = screen.getByRole("region", { name: "Texto del guion" });
+    expect(within(text).getByText("Cierre")).toBeInTheDocument();
+    // Palabras con espacios internos se muestran tal cual las tokenizó Rust.
+    expect(within(text).getByText("a todos")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(text).getByText("gracias"));
+    text.focus();
+    await user.keyboard("{PageDown}{ArrowRight}");
+    expect(api.teleprompterControl.mock.calls.map((c) => c[0])).toEqual([
+      { action: "seek", section: 1, word: 1 },
+      { action: "next_section" },
+      { action: "step", delta: 1 },
+    ]);
+  });
+
+  it("keeps the cursor across events and reloads on a new revision", async () => {
+    render(<TeleprompterWindow />);
+    await screen.findByRole("heading", { name: "Defensa" });
+    act(() => events.handler?.(envelope(1, { position: 3, elapsed_ms: 2_000 })));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "75");
+    expect(api.getTeleprompterView).toHaveBeenCalledTimes(1);
+    act(() => events.handler?.(envelope(2, { revision: 2 })));
+    expect(api.getTeleprompterView).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows how to open a script when none is open", async () => {
+    api.getTeleprompterView.mockResolvedValue(null);
+    render(<TeleprompterWindow />);
+    expect(await screen.findByText(/No hay ningún guion abierto/)).toBeInTheDocument();
+  });
+});
