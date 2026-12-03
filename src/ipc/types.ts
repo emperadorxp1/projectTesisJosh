@@ -222,6 +222,8 @@ export interface ShortcutStatus {
   accelerator: string;
   state: "active" | "disabled" | "waiting" | "error";
   message: string | null;
+  /** Usos conocidos de la combinación en Zoom o Teams. */
+  conflicts: string[];
 }
 
 export interface ShortcutsView {
