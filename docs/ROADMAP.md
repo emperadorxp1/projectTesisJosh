@@ -144,26 +144,26 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 4 — Teleprompter básico · Estado: pendiente
+## Fase 4 — Teleprompter básico · Estado: en curso
 
 **Objetivo:** teleprompter manual y temporizado, offline.
-**Spec relacionada:** SPEC §5.5, §7, §8.
+**Spec relacionada:** SPEC §5.5, §7, §8. Decisiones: D-023.
 
 ### Tareas
-- [ ] Editor de guion por secciones (títulos, orden), guardado local de borradores (`scripts`, `script_sections`, `save_script`).
-- [ ] Ventana flotante: tamaño de letra, ancho, interlineado, opacidad, tema, margen de lectura, espejo, siempre visible opcional.
-- [ ] Modo manual (teclado/mouse) y automático (80–220 ppm), avance con reloj monotónico sin deriva.
-- [ ] Controles: iniciar, pausar, reanudar, reiniciar, sección siguiente/anterior, reposicionamiento (`seek_script`).
-- [ ] Cronómetro, duración objetivo, progreso por palabras y sección, tiempo restante estimado.
-- [ ] Guardar posición al pausar o cambiar de modo.
-- [ ] Atajos globales configurables (SPEC §8).
+- [x] Editor de guion por secciones (títulos, orden), guardado local de borradores (`scripts`, `script_sections`, `save_script`). Pestaña «Guion»; borrador en memoria al cambiar de pestaña; revisión por guardado.
+- [x] Ventana flotante: tamaño de letra, ancho, interlineado, opacidad, tema, margen de lectura, espejo, siempre visible opcional. Segunda ventana `teleprompter`; preferencias guardadas.
+- [x] Modo manual (teclado/mouse) y automático (80–220 ppm), avance con reloj monotónico sin deriva. Test con reloj simulado (10 000 consultas sin error acumulado).
+- [x] Controles: iniciar, pausar, reanudar, reiniciar, sección siguiente/anterior, reposicionamiento (`seek_script` → `teleprompter_control`, D-023). Clic en una palabra = reposicionar.
+- [x] Cronómetro, duración objetivo, progreso por palabras y sección, tiempo restante estimado.
+- [x] Guardar posición al pausar o cambiar de modo (también al navegar y al llegar al final; solo se restaura en la misma revisión).
+- [x] Atajos globales configurables (SPEC §8). Activados por defecto; los de control solo con el teleprompter abierto; aviso si una combinación está ocupada.
 
 ### Criterios de cierre
-- [ ] Guion editable y lectura offline.
-- [ ] Pausa y navegación conservan el cursor.
+- [ ] Guion editable y lectura offline. (Implementado y probado con tests; falta la prueba manual en la app sin conexión.)
+- [ ] Pausa y navegación conservan el cursor. (Tests de Rust y React OK; falta comprobarlo en la app.)
 
 ### QA
-- [ ] Tests React de controles/navegación/accesibilidad; prueba sin conexión y sin Zoom.
+- [ ] Tests React de controles/navegación/accesibilidad; prueba sin conexión y sin Zoom. (Tests React OK; falta la prueba manual.)
 
 ---
 

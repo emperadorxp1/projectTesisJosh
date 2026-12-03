@@ -4,37 +4,35 @@
 
 ## Estado actual
 
-- **Fase activa:** ninguna. Fases 0–3 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022). Siguiente: **Fase 4**.
-- **Rama:** `fase-3-transcripcion` subida a GitHub (sale de `main` con la fase 2); falta el pull request a `main`.
+- **Fase activa:** **Fase 4 — Teleprompter básico** (en curso). Fases 0–3 completadas; la 2 y la 3 con validaciones reales diferidas (D-020, D-022).
+- **Rama:** `fase-4-teleprompter` (sale de `main` con la fase 3, PR #2).
 - **Repositorio:** GitHub `emperadorxp1/projectTesisJosh` (público, D-018).
 - **Código:** app Tauri en la raíz.
-  - Audio: `src-tauri/src/audio` (incluye `turns.rs`), `application/capture_*`, `infrastructure/audio`.
-  - Transcripción: `application/transcription` (pipeline, segmentos, plan) e `infrastructure/transcription` (OpenAI y simulado).
-  - UI: pestaña Captura en `src/features/capture`.
+  - Audio: `src-tauri/src/audio`, `application/capture_*`, `infrastructure/audio`.
+  - Transcripción: `application/transcription` e `infrastructure/transcription`.
+  - Teleprompter: `domain/{script,teleprompter}.rs`, `application/teleprompter*.rs`, `teleprompter_commands.rs`, `windows.rs`, `shortcuts.rs`.
+  - UI: pestañas Captura (`src/features/capture`) y Guion (`src/features/script`); ventana del teleprompter en `src/features/teleprompter`.
 
 ## Última sesión
 
 - **Fecha:** 2026-12-02
 - **Hecho:**
-  - Fase 2 integrada en `main` (PR #1).
-  - Fase 3: transcripción en tiempo real por fuente con OpenAI Realtime (D-021):
-    - turnos ajustados según D-017;
-    - reconexión acotada con jitter;
-    - sin buffer ilimitado;
-    - evento `transcription_status` e indicador "IA no disponible".
-  - Vista de transcripción en la pestaña Captura, con selección de fuentes a transcribir.
-  - El modo demo (activado por defecto) impide llamar a OpenAI.
-  - Prueba real con clave: micrófono con p95 de 1,74 s hasta el primer texto, texto correcto y sin duplicados.
-- **Comandos ejecutados / resultados (cierre):**
-  - App: `cargo fmt --check` y `clippy -D warnings` OK; `cargo test` 94 OK + 1 ignorado.
-  - Spike: OK.
-  - Frontend: `npm run lint/typecheck` OK, `npm test` 30 OK.
-  - `npm run tauri build`: MSI (4,51 MiB) + NSIS (3,32 MiB).
+  - Fase 3 integrada en `main` (PR #2).
+  - Fase 4 implementada (D-023):
+    - guiones en SQLite con revisión;
+    - motor sin deriva en Rust;
+    - ventana flotante con preferencias;
+    - controles, cronómetro y progreso;
+    - posición guardada;
+    - atajos globales configurables, activados por defecto.
+- **Comandos ejecutados / resultados:**
+  - `cargo fmt` y `clippy -D warnings` OK; `cargo test` 114 OK.
+  - `npm run lint/typecheck` OK; `npm test` 49 OK.
 
 ## Siguiente paso
 
-1. Usuario: pull request `fase-3-transcripcion` → `main` y merge (comprobar la CI).
-2. `/next-phase` → Fase 4.
+1. Usuario: probar en la app la pestaña Guion, el teleprompter (manual, temporizado, pausa, secciones, preferencias) y los atajos, también sin conexión.
+2. `/close-phase 4`.
 
 ## Bloqueos
 
