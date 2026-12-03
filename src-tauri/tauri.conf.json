@@ -33,6 +33,23 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Meeting Copilot",
+    "copyright": "© 2026 Meeting Copilot",
+    "category": "Productivity",
+    "shortDescription": "Asistente de reuniones y exposiciones con teleprompter",
+    "longDescription": "Transcribe en tiempo real, detecta preguntas y sugiere respuestas, e incluye un teleprompter manual, temporizado o guiado por voz. No guarda audio ni transcripciones.",
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Spanish",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "es-ES"
+      }
+    }
   }
 }
