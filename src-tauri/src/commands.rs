@@ -9,6 +9,7 @@ use tauri::{AppHandle, State};
 
 use crate::application::assistant::service::AssistantFeed;
 use crate::application::demo_session::DemoSession;
+use crate::application::hybrid::service::HybridFeed;
 use crate::application::teleprompter_service::VoiceFeed;
 use crate::application::transcription::pipeline::TranscriptionOptions;
 use crate::application::transcription::sink_factory;
@@ -196,12 +197,16 @@ pub(crate) async fn start_capture(
         },
     );
     let c = state.capture.clone();
-    // Las transcripciones llegan también al teleprompter (modo voz) y al asistente.
+    // Las transcripciones llegan también al teleprompter (modo voz) y al asistente; el estado
+    // de la captura, a la sesión híbrida.
     crate::assistant_commands::refresh_llm(state).await?;
     let sink = Arc::new(AssistantFeed::new(
-        Arc::new(VoiceFeed::new(
-            Arc::new(TauriEventSink::new(app)),
-            state.teleprompter.clone(),
+        Arc::new(HybridFeed::new(
+            Arc::new(VoiceFeed::new(
+                Arc::new(TauriEventSink::new(app)),
+                state.teleprompter.clone(),
+            )),
+            state.hybrid.clone(),
         )),
         state.assistant.clone(),
     ));

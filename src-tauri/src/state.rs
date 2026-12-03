@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use crate::application::assistant::service::AssistantService;
 use crate::application::capture_controller::CaptureController;
 use crate::application::demo_session::DemoSession;
+use crate::application::hybrid::service::HybridService;
 use crate::application::teleprompter_service::TeleprompterService;
 use crate::domain::ports::SecretStore;
 use crate::domain::teleprompter::{DisplayPrefs, ShortcutConfig};
@@ -28,4 +29,8 @@ pub struct AppState {
     pub voice_session: Mutex<Option<String>>,
     /// Asistente de preguntas (contexto e historial solo en memoria).
     pub assistant: Arc<AssistantService>,
+    /// Modo híbrido: exposición con preguntas remotas.
+    pub hybrid: Arc<HybridService>,
+    /// Captura iniciada por el modo híbrido.
+    pub hybrid_session: Mutex<Option<String>>,
 }

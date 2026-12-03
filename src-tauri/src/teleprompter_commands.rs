@@ -7,6 +7,7 @@ use crate::application::teleprompter_service::SavedPosition;
 use crate::audio::turns::TurnConfig;
 use crate::commands::{blocking, start_capture};
 use crate::domain::audio::{CaptureConfig, MicTarget, TranscribeTargets};
+use crate::domain::hybrid::HybridAction;
 use crate::domain::ports::Provider;
 use crate::domain::script::{Script, ScriptDraft, ScriptSummary, words};
 use crate::domain::teleprompter::{
@@ -194,10 +195,20 @@ pub async fn control(
     {
         stop_voice_capture(state).await;
     }
+    // En una exposición con preguntas, «Reanudar» (botón o Ctrl+Shift+R) es «Retomar»: cierra la
+    // pregunta mostrada y sigue desde el cursor guardado.
+    if matches!(action, TeleprompterAction::Resume) && state.hybrid.is_active() {
+        state.hybrid.control(&HybridAction::Resume);
+        return state
+            .teleprompter
+            .state()
+            .ok_or_else(|| AppError::Validation("no hay ningún guion abierto".into()));
+    }
     let (st, save) = state.teleprompter.control(action)?;
     if let Some(save) = save {
         persist_position(&state.settings, save).await;
     }
+    state.hybrid.on_teleprompter(st.playing);
     Ok(st)
 }
 
@@ -296,15 +307,24 @@ pub async fn open_teleprompter(
     state: State<'_, AppState>,
     script_id: String,
 ) -> AppResult<TeleprompterView> {
-    let script = state.scripts.get(&script_id).await?;
-    let saved = saved_position(&state.settings, &script_id).await;
+    open_script(&app, &state, &script_id).await
+}
+
+/// Carga un guion (restaurando su posición) y muestra la ventana del teleprompter.
+pub async fn open_script(
+    app: &AppHandle,
+    state: &AppState,
+    script_id: &str,
+) -> AppResult<TeleprompterView> {
+    let script = state.scripts.get(script_id).await?;
+    let saved = saved_position(&state.settings, script_id).await;
     let (st, previous) = state.teleprompter.load(&script, saved);
     if let Some(prev) = previous {
         persist_position(&state.settings, prev).await;
     }
     let prefs = lock(&state.display)?.clone();
-    windows::show_teleprompter(&app, &prefs)?;
-    refresh_shortcuts(&app);
+    windows::show_teleprompter(app, &prefs)?;
+    refresh_shortcuts(app);
     Ok(view(&script, st))
 }
 

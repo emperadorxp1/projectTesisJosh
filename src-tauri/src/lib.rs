@@ -10,6 +10,7 @@ pub mod audio;
 pub mod commands;
 pub mod domain;
 pub mod error;
+pub mod hybrid_commands;
 pub mod infrastructure;
 pub mod logging;
 pub mod shortcuts;
@@ -27,8 +28,10 @@ use tauri_plugin_global_shortcut::ShortcutState;
 use crate::application::assistant::service::AssistantService;
 use crate::application::capture_controller::CaptureController;
 use crate::application::capture_session::SessionOptions;
+use crate::application::hybrid::service::{HybridFeed, HybridService};
 use crate::application::teleprompter_service::TeleprompterService;
 use crate::domain::assistant::AssistantPrefs;
+use crate::domain::hybrid::HybridPrefs;
 use crate::domain::teleprompter::{DisplayPrefs, ShortcutConfig};
 use crate::infrastructure::audio::SystemAudioBackend;
 use crate::infrastructure::persistence::{self, ScriptStore, SettingsStore};
@@ -68,9 +71,21 @@ pub fn run() {
                 load_json::<ShortcutConfig>(&settings, KEY_SHORTCUTS).with_missing_defaults();
             let assistant_prefs: AssistantPrefs =
                 load_json(&settings, assistant_commands::KEY_ASSISTANT);
-            let assistant = Arc::new(AssistantService::new(Arc::new(TauriEventSink::new(
+            let teleprompter = Arc::new(TeleprompterService::new(Arc::new(TauriEventSink::new(
                 app.handle().clone(),
             ))));
+            let hybrid = Arc::new(HybridService::new(
+                Arc::new(TauriEventSink::new(app.handle().clone())),
+                teleprompter.clone(),
+            ));
+            let hybrid_prefs: HybridPrefs = load_json(&settings, hybrid_commands::KEY_HYBRID);
+            hybrid.set_auto_pause(hybrid_prefs.auto_pause);
+            // Las preguntas y respuestas del asistente llegan también a la sesión híbrida.
+            let assistant = Arc::new(AssistantService::new(Arc::new(HybridFeed::new(
+                Arc::new(TauriEventSink::new(app.handle().clone())),
+                hybrid.clone(),
+            ))));
+            hybrid.set_assistant(&assistant);
             if assistant_prefs.validate().is_ok() {
                 assistant.set_prefs(assistant_prefs);
             }
@@ -83,14 +98,14 @@ pub fn run() {
                     Arc::new(SystemAudioBackend),
                     SessionOptions::default(),
                 )),
-                teleprompter: Arc::new(TeleprompterService::new(Arc::new(TauriEventSink::new(
-                    app.handle().clone(),
-                )))),
+                teleprompter,
                 display: Mutex::new(display),
                 shortcut_config: Mutex::new(shortcut_config),
                 shortcuts: ShortcutRegistry::default(),
                 voice_session: Mutex::new(None),
                 assistant,
+                hybrid,
+                hybrid_session: Mutex::new(None),
             });
 
             // Atajos globales, registrados solo desde Rust.
@@ -134,6 +149,8 @@ pub fn run() {
                 let app = window.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
                     teleprompter_commands::leave_voice_mode(&app).await;
+                    // Y termina la exposición con preguntas.
+                    hybrid_commands::end_hybrid(&app.state::<AppState>()).await;
                 });
             }
         })
@@ -171,6 +188,12 @@ pub fn run() {
             assistant_commands::retry_answer,
             assistant_commands::cancel_answer,
             assistant_commands::clear_assistant,
+            hybrid_commands::start_hybrid,
+            hybrid_commands::stop_hybrid,
+            hybrid_commands::hybrid_control,
+            hybrid_commands::get_hybrid_state,
+            hybrid_commands::get_hybrid_prefs,
+            hybrid_commands::save_hybrid_prefs,
         ])
         .build(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

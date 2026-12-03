@@ -72,9 +72,10 @@ impl World {
             hybrid.clone(),
         ))));
         hybrid.set_assistant(&assistant);
-        let mut llm = FakeLanguageModel::default();
-        llm.delay = Duration::from_millis(20);
-        let llm = Arc::new(llm);
+        let llm = Arc::new(FakeLanguageModel {
+            delay: Duration::from_millis(20),
+            ..Default::default()
+        });
         assistant.set_llm(Some(llm.clone()));
         let capture: Arc<dyn EventSink> = Arc::new(AssistantFeed::new(
             Arc::new(HybridFeed::new(
