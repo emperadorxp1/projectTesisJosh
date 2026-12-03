@@ -155,3 +155,14 @@ Formato de cada entrada (añadir al final, numeración correlativa; no borrar en
 - **Coste:** con el modo demo de Ajustes activo (valor por defecto) no se llama a OpenAI (AGENTS.md, regla 9). Sin clave, la IA no está disponible y la captura funciona igual.
 - **Medición:** latencia desde el fin de la voz hasta el primer texto y hasta el final (p50/p95), en el log cada 60 s y al terminar, sin contenido. Incluye el cierre de turno (900 ms): con el protocolo de commit manual el texto solo llega después de cerrar el turno.
 **Consecuencias:** coste ≈ 0,017 $/min de voz por fuente. El objetivo de SPEC §9 (parcial p95 ≤ 2 s) depende del cierre de turno: se medirá con audio real.
+
+## D-022 — Cierre de la fase 3 con validaciones reales diferidas · 2026-12-02 · Estado: Aceptada
+**Contexto:** la fase 3 exige fallos de red visibles y una prueba con la red desconectada. La transcripción está implementada y validada con clave real para el micrófono.
+**Decisión:** el usuario hará al final del proyecto, junto con las de D-020, las pruebas siguientes. La fase se cierra con esos criterios **sin marcar**:
+- transcripción del audio remoto con voz sonando: en la prueba salieron 0 turnos de la fuente remota, sin errores, y no se confirmó que sonara voz;
+- desconexión de la red durante la captura (aviso visible y recuperación).
+**Mediciones reales (2026-12-02, QuadCast, OpenAI `gpt-live-transcribe`, español):**
+- Micrófono: 11 turnos en unos 2 min, 0 perdidos y 0 audio descartado. Fin de voz → primer texto: p50 1,35 s / p95 1,74 s. Fin de voz → final: p50 1,64 s / p95 1,80 s. Se cumple el objetivo de SPEC §9 (p95 ≤ 2 s), incluidos los 0,9 s de cierre de turno.
+- Conexión con OpenAI en unos 2 s por fuente; cierre limpio al detener.
+- El usuario confirma que el texto es correcto y sin duplicados.
+**Consecuencias:** si la fuente remota no detecta voz con audio real (p. ej. por el nivel del loopback de 8 canales tras mezclar a mono), se ajusta el umbral por fuente antes de la sustentación.

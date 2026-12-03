@@ -18,7 +18,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 | 0 | Spike técnico | completada |
 | 1 | Base del proyecto | completada |
 | 2 | Audio | completada (D-020) |
-| 3 | Transcripción | en curso |
+| 3 | Transcripción | completada (D-022) |
 | 4 | Teleprompter básico | pendiente |
 | 5 | Teleprompter por voz | pendiente |
 | 6 | Asistente de preguntas | pendiente |
@@ -118,7 +118,7 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ---
 
-## Fase 3 — Transcripción · Estado: en curso
+## Fase 3 — Transcripción · Estado: completada (validaciones reales diferidas, D-022)
 
 **Objetivo:** transcripción en tiempo real por fuente.
 **Spec relacionada:** SPEC §5.2, §6, §9.
@@ -136,10 +136,11 @@ No se fija plazo calendario: la duración depende del spike, disponibilidad del 
 
 ### Criterios de cierre
 - [x] Texto parcial y final sin duplicados. — Tests (un final por segmento, ids únicos entre conexiones) y prueba real con el micrófono: el usuario confirma texto correcto y sin duplicados.
-- [ ] Fallos de red visibles para el usuario. — Estado por fuente e indicador global probados con mocks (corte, reintentos agotados, clave inválida). **Falta la prueba con la red desconectada (el usuario la hará al final).**
+- [ ] Fallos de red visibles para el usuario. — Estado por fuente e indicador global probados con mocks (corte, reintentos agotados, clave inválida). **Diferida (D-022): prueba con la red desconectada.**
 
 ### QA
 - [ ] Medir latencia p50/p95; test de integración con transcriptor simulado; prueba con red desconectada. — Latencia real (micrófono, 11 turnos, fin de voz → texto): primer texto p50 1,35 s / p95 1,74 s; final p50 1,64 s / p95 1,80 s (objetivo p95 ≤ 2 s cumplido). Tests de integración con transcriptor simulado OK. Red desconectada: pendiente.
+- [x] Revisión de seguridad: permisos solo `core:default`; logs con métricas y motivos de error filtrados (`redact`), sin texto transcrito ni clave (comprobado en el log de la prueba real); la clave solo se lee en el backend; no se guarda audio.
 
 ---
 
